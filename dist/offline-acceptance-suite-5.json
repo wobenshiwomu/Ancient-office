@@ -1,0 +1,18 @@
+{
+  "allPassed": true,
+  "selectedSuites": [
+    5
+  ],
+  "results": [
+    {
+      "suite": "5-小克内置默认专项与动作切换",
+      "ok": true
+    }
+  ],
+  "screenshots": [
+    "dist/screenshots/claude-01-first-screen.png",
+    "dist/screenshots/claude-01-front-closeup.png"
+  ],
+  "notes": [],
+  "releaseZip": null
+}

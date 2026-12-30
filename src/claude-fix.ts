@@ -241,12 +241,14 @@ export function fixBuiltinClaude(
   }
 
   const hairProb = new Float32Array(n)
+  const faceSkin = new Uint8Array(n)
   const morphFace = new Uint8Array(n)
   const morphAttrs = geo.morphAttributes.position ?? []
   const morphRelative = geo.morphTargetsRelative
   for (let i = 0; i < n; i++) {
     const c = sampleColor(uvAttr.getX(i), uvAttr.getY(i)) ?? [0, 0, 0]
     hairProb[i] = hairColorProbability(c)
+    faceSkin[i] = skinToneProbability(c) > 0.6 && c[0] > 210 && c[1] > 160 && c[2] > 140 && c[0] - c[1] < 80 && c[1] - c[2] < 55 ? 1 : 0
     let maxDelta = 0
     for (const attr of morphAttrs) {
       const dx = morphRelative ? attr.getX(i) : attr.getX(i) - posAttr.getX(i)
@@ -269,20 +271,43 @@ export function fixBuiltinClaude(
   let jawGeometryLiftMax = 0
   const meshInverse = mesh.matrixWorld.clone().invert()
   const jawGeometryFace = new Uint8Array(n)
+  const faceRegion = new Uint8Array(n)
+  const faceQueue: number[] = []
   for (let i = 0; i < n; i++) {
     if (!morphFace[i]) continue
     const local = new T.Vector3(restP[i * 3], restP[i * 3 + 1], restP[i * 3 + 2]).applyMatrix4(headInverse)
-    const lowerJaw = local.y < 0.080
+    if (local.y < 0.09 && local.z < 0) {
+      faceRegion[i] = 1
+      faceQueue.push(i)
+    }
+  }
+  for (let qi = 0; qi < faceQueue.length; qi++) {
+    const i = faceQueue[qi]
+    for (const q of adj[i]) {
+      if (faceRegion[q] || !faceSkin[q]) continue
+      const local = new T.Vector3(restP[q * 3], restP[q * 3 + 1], restP[q * 3 + 2]).applyMatrix4(headInverse)
+      if (local.y < 0.03 || local.y > 0.13 || local.z < -0.09 || local.z > 0.01 || Math.abs(local.x) > 0.1) continue
+      faceRegion[q] = 1
+      faceQueue.push(q)
+    }
+  }
+  let jawCenterXSum = 0
+  let jawCenterXCount = 0
+  for (let i = 0; i < n; i++) {
+    const local = new T.Vector3(restP[i * 3], restP[i * 3 + 1], restP[i * 3 + 2]).applyMatrix4(headInverse)
+    const lowerJaw = faceRegion[i] && local.y < 0.085
     if (!lowerJaw) continue
     jawGeometryFace[i] = 1
+    jawCenterXSum += local.x
+    jawCenterXCount++
     const headWeight = W[i * nb + headSlot]
     if (headWeight < 0.995) {
       jawFace[i] = 1
       jawFixVertices++
       jawBeforeSum += headWeight
     }
-
   }
+  const jawCenterX = jawCenterXCount > 0 ? jawCenterXSum / jawCenterXCount : 0
 
   // Include the immediate facial boundary ring. The source jaw outline has a
   // few non-morph vertices that still participate in the same narrow cone.
@@ -296,11 +321,11 @@ export function fixBuiltinClaude(
   for (let i = 0; i < n; i++) {
     if (!jawGeometryFace[i]) continue
     const local = new T.Vector3(restP[i * 3], restP[i * 3 + 1], restP[i * 3 + 2]).applyMatrix4(headInverse)
-    const lift = 0.008 * (1 - smoothstep(0.058, 0.071, local.y))
-    const widen = 1 + 0.30 * (1 - smoothstep(0.058, 0.082, local.y))
+    const lift = 0.012 * (1 - smoothstep(0.056, 0.072, local.y))
+    const widen = 1 + 0.85 * (1 - smoothstep(0.056, 0.084, local.y))
     if (lift <= 1e-6 && widen <= 1.0001) continue
     local.y += lift
-    local.x = 0.030 + (local.x - 0.030) * widen
+    local.x = jawCenterX + (local.x - jawCenterX) * widen
     const corrected = local.applyMatrix4(headNode.matrixWorld).applyMatrix4(meshInverse)
     posAttr.setXYZ(i, corrected.x, corrected.y, corrected.z)
     jawGeometryVertices++
