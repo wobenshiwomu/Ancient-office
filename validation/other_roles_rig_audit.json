@@ -1,0 +1,303 @@
+[
+  {
+    "file": "/workspace/Foldline-Office-Full-unpacked/source/AI-Avatars/VRM/01_DeepSeek_V7.vrm",
+    "sha256": "15ef743dd4120c862750b24fc438305d0ef49c7880e6ccd6b3d26e99593b072f",
+    "bytes": 30280380,
+    "specVersion": "1.0",
+    "extension": true,
+    "humanoidMapped": 22,
+    "requiredCount": 19,
+    "missing": [],
+    "jointCount": 209,
+    "meshPrimitiveCount": 8,
+    "lengths_m": {
+      "leftUpperArm": 0.1462437402492348,
+      "leftLowerArm": 0.11496514296725516,
+      "rightUpperArm": 0.14624362556846313,
+      "rightLowerArm": 0.11707903239867924,
+      "leftUpperLeg": 0.19556822756160117,
+      "leftLowerLeg": 0.23141267430104415,
+      "rightUpperLeg": 0.19556829532324138,
+      "rightLowerLeg": 0.23141266747527606
+    },
+    "ratios": {
+      "arm_lr_ratio": 0.9919726818536209,
+      "leg_lr_ratio": 0.9999998572866768,
+      "upperarm_lr_ratio": 1.0000007841762075,
+      "forearm_lr_ratio": 0.9819447651034061
+    },
+    "angles_deg": {
+      "leftElbow": 179.99998079483674,
+      "rightElbow": 179.99998477503493,
+      "leftKnee": 176.104877305552,
+      "rightKnee": 176.1048705639243
+    },
+    "asymmetryOver10pct": [],
+    "bentRestJoints": [],
+    "risk": "LOW",
+    "notes": []
+  },
+  {
+    "file": "/workspace/Foldline-Office-Full-unpacked/source/AI-Avatars/VRM/03_GPT_V2.vrm",
+    "sha256": "51982aea39d504f1b5d5430fc6e971d09661402d37e6af2f732bb3b642ccfc80",
+    "bytes": 27341400,
+    "specVersion": "1.0",
+    "extension": true,
+    "humanoidMapped": 22,
+    "requiredCount": 19,
+    "missing": [],
+    "jointCount": 22,
+    "meshPrimitiveCount": 6,
+    "lengths_m": {
+      "leftUpperArm": 0.12863760371388255,
+      "leftLowerArm": 0.11213988654068058,
+      "rightUpperArm": 0.12863757435190848,
+      "rightLowerArm": 0.11213990736523471,
+      "leftUpperLeg": 0.2427110984438908,
+      "leftLowerLeg": 0.2557802763355934,
+      "rightUpperLeg": 0.24271140254817433,
+      "rightLowerLeg": 0.2557800613400715
+    },
+    "ratios": {
+      "arm_lr_ratio": 1.0000000354577177,
+      "leg_lr_ratio": 0.9999998212431545,
+      "upperarm_lr_ratio": 1.0000002282534806,
+      "forearm_lr_ratio": 0.9999998142984543
+    },
+    "angles_deg": {
+      "leftElbow": 179.99999355415034,
+      "rightElbow": 179.9999868563218,
+      "leftKnee": 179.53992910283293,
+      "rightKnee": 179.53992921032432
+    },
+    "asymmetryOver10pct": [],
+    "bentRestJoints": [],
+    "risk": "LOW",
+    "notes": []
+  },
+  {
+    "file": "/workspace/Foldline-Office-Full-unpacked/source/AI-Avatars/VRM/04_Gemini_V2.vrm",
+    "sha256": "c3ad47c001fb1e0b4dfcad4549ef85a8dabe010510e208922e2587264bf6fccf",
+    "bytes": 59798384,
+    "specVersion": "1.0",
+    "extension": true,
+    "humanoidMapped": 22,
+    "requiredCount": 19,
+    "missing": [],
+    "jointCount": 22,
+    "meshPrimitiveCount": 2,
+    "lengths_m": {
+      "leftUpperArm": 0.13364028322844013,
+      "leftLowerArm": 0.12166532053705269,
+      "rightUpperArm": 0.13367060829184327,
+      "rightLowerArm": 0.12171885899451557,
+      "leftUpperLeg": 0.2494542152565356,
+      "leftLowerLeg": 0.2530908990435786,
+      "rightUpperLeg": 0.24850344139735978,
+      "rightLowerLeg": 0.2523581798511074
+    },
+    "ratios": {
+      "arm_lr_ratio": 0.9996716249822004,
+      "leg_lr_ratio": 1.0033611939510372,
+      "upperarm_lr_ratio": 0.9997731358913476,
+      "forearm_lr_ratio": 0.9995601465713272
+    },
+    "angles_deg": {
+      "leftElbow": 179.9999964798011,
+      "rightElbow": 179.99999250816666,
+      "leftKnee": 167.4570614316894,
+      "rightKnee": 172.85997357395158
+    },
+    "asymmetryOver10pct": [],
+    "bentRestJoints": [
+      "leftKnee"
+    ],
+    "risk": "MEDIUM",
+    "notes": []
+  },
+  {
+    "file": "/workspace/Foldline-Office-Full-unpacked/source/AI-Avatars/VRM/05_GLM_V1.vrm",
+    "sha256": "a5d4460d7d714b4313bcc226ba473c22ed6ce2ba534aef9a83f810a00d69ccd6",
+    "bytes": 26422944,
+    "specVersion": "1.0",
+    "extension": true,
+    "humanoidMapped": 22,
+    "requiredCount": 19,
+    "missing": [],
+    "jointCount": 22,
+    "meshPrimitiveCount": 2,
+    "lengths_m": {
+      "leftUpperArm": 0.13138468044605314,
+      "leftLowerArm": 0.10369663960959255,
+      "rightUpperArm": 0.1313847167816563,
+      "rightLowerArm": 0.10369662104475998,
+      "leftUpperLeg": 0.2772191358223446,
+      "leftLowerLeg": 0.2416307265175997,
+      "rightUpperLeg": 0.2772193268315477,
+      "rightLowerLeg": 0.2416307722047579
+    },
+    "ratios": {
+      "arm_lr_ratio": 0.9999999244058642,
+      "leg_lr_ratio": 0.9999995438058856,
+      "upperarm_lr_ratio": 0.9999997234411729,
+      "forearm_lr_ratio": 1.0000001790302557
+    },
+    "angles_deg": {
+      "leftElbow": 179.9999973001307,
+      "rightElbow": 179.9999979086902,
+      "leftKnee": 179.5561971629128,
+      "rightKnee": 179.55619735015298
+    },
+    "asymmetryOver10pct": [],
+    "bentRestJoints": [],
+    "risk": "LOW",
+    "notes": []
+  },
+  {
+    "file": "/workspace/Foldline-Office-Full-unpacked/source/AI-Avatars/VRM/06_Grok_V1.vrm",
+    "sha256": "941aa8fb40f75bcdd9698d57fce6c08cb4cd60367bdb5d4966628355ed934428",
+    "bytes": 28617708,
+    "specVersion": "1.0",
+    "extension": true,
+    "humanoidMapped": 22,
+    "requiredCount": 19,
+    "missing": [],
+    "jointCount": 22,
+    "meshPrimitiveCount": 2,
+    "lengths_m": {
+      "leftUpperArm": 0.12458079104143786,
+      "leftLowerArm": 0.1351732955702,
+      "rightUpperArm": 0.12173993706396416,
+      "rightLowerArm": 0.12939790492780118,
+      "leftUpperLeg": 0.257103762803657,
+      "leftLowerLeg": 0.24133681899173162,
+      "rightUpperLeg": 0.2571010905423263,
+      "rightLowerLeg": 0.24133871300596432
+    },
+    "ratios": {
+      "arm_lr_ratio": 1.034308826386089,
+      "leg_lr_ratio": 1.0000015613662723,
+      "upperarm_lr_ratio": 1.0233354316257044,
+      "forearm_lr_ratio": 1.0446327986965573
+    },
+    "angles_deg": {
+      "leftElbow": 179.9999950954438,
+      "rightElbow": 179.99999548225452,
+      "leftKnee": 177.73173964121247,
+      "rightKnee": 177.74643837401268
+    },
+    "asymmetryOver10pct": [],
+    "bentRestJoints": [],
+    "risk": "LOW",
+    "notes": []
+  },
+  {
+    "file": "/workspace/Foldline-Office-Full-unpacked/source/AI-Avatars/VRM/07_Qwen_V1.vrm",
+    "sha256": "8f02cb6686bcf49b5fe47b035161fb03253db30e339879f4a6dc15c92aa1216d",
+    "bytes": 27356988,
+    "specVersion": "1.0",
+    "extension": true,
+    "humanoidMapped": 22,
+    "requiredCount": 19,
+    "missing": [],
+    "jointCount": 22,
+    "meshPrimitiveCount": 2,
+    "lengths_m": {
+      "leftUpperArm": 0.11328374329328045,
+      "leftLowerArm": 0.10523105911503665,
+      "rightUpperArm": 0.11328373270457842,
+      "rightLowerArm": 0.10523095242148853,
+      "leftUpperLeg": 0.27114482568989945,
+      "leftLowerLeg": 0.23223234396805859,
+      "rightUpperLeg": 0.33536247695145743,
+      "rightLowerLeg": 0.2465073827471923
+    },
+    "ratios": {
+      "arm_lr_ratio": 1.0000005367247977,
+      "leg_lr_ratio": 0.8651026707564076,
+      "upperarm_lr_ratio": 1.0000000934706315,
+      "forearm_lr_ratio": 1.0000010138989115
+    },
+    "angles_deg": {
+      "leftElbow": 179.9999946681853,
+      "rightElbow": 180.0,
+      "leftKnee": 174.18357349488963,
+      "rightKnee": 123.85349193271149
+    },
+    "asymmetryOver10pct": [
+      "leg_lr_ratio"
+    ],
+    "bentRestJoints": [
+      "rightKnee"
+    ],
+    "risk": "HIGH",
+    "notes": []
+  },
+  {
+    "file": "/workspace/Foldline-Office-Full-unpacked/source/AI-Avatars/VRM/08_Kimi_V1.vrm",
+    "sha256": "08f17854688e0c8bab14d313316b2c478a40b792508aa42d053ff856a363a383",
+    "bytes": 62572004,
+    "specVersion": "1.0",
+    "extension": true,
+    "humanoidMapped": 22,
+    "requiredCount": 19,
+    "missing": [],
+    "jointCount": 22,
+    "meshPrimitiveCount": 2,
+    "lengths_m": {
+      "leftUpperArm": 0.12009211819066143,
+      "leftLowerArm": 0.10090360949659469,
+      "rightUpperArm": 0.12009211724045588,
+      "rightLowerArm": 0.10090369215287773,
+      "leftUpperLeg": 0.23930305708159488,
+      "leftLowerLeg": 0.25258755556668233,
+      "rightUpperLeg": 0.23942167979066814,
+      "rightLowerLeg": 0.2566778758105204
+    },
+    "ratios": {
+      "arm_lr_ratio": 0.9999996302822315,
+      "leg_lr_ratio": 0.9915159308139053,
+      "upperarm_lr_ratio": 1.0000000079123057,
+      "forearm_lr_ratio": 0.9999991808398555
+    },
+    "angles_deg": {
+      "leftElbow": 179.99999241149385,
+      "rightElbow": 179.9999865276791,
+      "leftKnee": 172.1342696579622,
+      "rightKnee": 168.61997211841685
+    },
+    "asymmetryOver10pct": [],
+    "bentRestJoints": [
+      "rightKnee"
+    ],
+    "risk": "MEDIUM",
+    "notes": []
+  },
+  {
+    "file": "/workspace/Foldline-Office-Full-unpacked/source/AI-Avatars/VRM/09_MiniMax_V2.vrm",
+    "sha256": "0bc82fbbe1d2004296b80099354139f4e6af24953ce1a5a7af6412ff3970621f",
+    "bytes": 60704836,
+    "specVersion": "1.0",
+    "extension": true,
+    "humanoidMapped": 22,
+    "requiredCount": 19,
+    "missing": [],
+    "jointCount": 22,
+    "meshPrimitiveCount": 2,
+    "lengths_m": {
+      "leftUpperArm": 0.0741,
+      "leftLowerArm": 0.127,
+      "rightUpperArm": 0.0741,
+      "rightLowerArm": 0.127
+    },
+    "ratios": {
+      "arm_lr_ratio": 1.0,
+      "leg_lr_ratio": 1.0,
+      "upperarm_lr_ratio": 1.0,
+      "forearm_lr_ratio": 1.0
+    },
+    "asymmetryOver10pct": [],
+    "risk": "LOW",
+    "notes": []
+  }
+]
