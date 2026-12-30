@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f6f8f5" />
+    <link rel="icon" href="/studio.svg" type="image/svg+xml" />
+    <title>员工试衣间 · 折线工作室</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span
+          ><svg viewBox="0 0 30 30"><path d="m5 21 7-12 5 8 3-5 5 9" /></svg></span
+        ><strong>折线工作室</strong><i></i>
+        <h1>员工试衣间</h1>
+      </div>
+      <nav>
+        <a class="btn" href="./index.html" target="_blank" rel="noopener" title="在新页面进入办公室"
+          ><b data-icon="office"></b><span>办公室</span></a
+        ><button id="save" class="btn" title="保存当前画面" aria-label="保存当前画面">
+          <b data-icon="camera"></b></button
+        ><button id="import" class="btn primary"><b data-icon="upload"></b>导入 VRM</button>
+      </nav>
+    </header>
+    <main>
+      <div id="stage">
+        <canvas id="view" aria-label="三维人物视图"></canvas>
+        <div class="caption">
+          <span class="tag" id="tag">DEMO</span><strong id="title">小折</strong
+          ><span id="kind">原创示范角色</span>
+        </div>
+        <div id="message" role="status" hidden></div>
+        <div class="tools">
+          <button id="pause" title="暂停动画" aria-label="暂停动画"><b data-icon="pause"></b></button><i></i>
+          <button id="full" title="全身" aria-label="全身" class="selected"><b data-icon="full"></b></button>
+          <button id="face" title="面部特写" aria-label="面部特写"><b data-icon="face"></b></button>
+          <button id="spin" title="自动旋转" aria-label="自动旋转"><b data-icon="rotate"></b></button><i></i>
+          <button id="reset" title="重置视角" aria-label="重置视角"><b data-icon="reset"></b></button>
+        </div>
+        <div class="hint">拖动旋转　·　滚轮或双指缩放　·　右键平移</div>
+      </div>
+      <aside class="card left">
+        <div class="cap">
+          <h2>角色库</h2>
+          <span id="count" title="已导入的 VRM 数量">0 / 10</span>
+        </div>
+        <div id="roster"></div>
+        <div class="filetip"><b data-icon="shield"></b>本地读取，刷新后需重新导入</div>
+      </aside>
+      <aside class="card right">
+        <div class="cap">
+          <h2>试演设置</h2>
+          <button id="defaults" title="恢复默认设置" aria-label="恢复默认设置">
+            <b data-icon="undo"></b>
+          </button>
+        </div>
+        <section>
+          <h3>动作</h3>
+          <div class="choice" id="actions"></div>
+        </section>
+        <section>
+          <h3>表情</h3>
+          <div class="choice" id="expressions"></div>
+        </section>
+        <section>
+          <h3>摄影棚光线</h3>
+          <div class="choice" id="lighting"></div>
+          <label class="range"
+            ><b data-icon="sun"></b
+            ><input
+              type="range"
+              min="50"
+              max="150"
+              value="100"
+              id="brightness"
+              aria-label="灯光亮度"
+            /><output for="brightness" id="amount">100%</output></label
+          >
+        </section>
+        <section class="switches">
+          <label>卡通着色<input id="toon" type="checkbox" role="switch" /></label>
+          <label
+            ><span id="springLabel">自然摆动</span><input id="spring" type="checkbox" role="switch" checked
+          /></label>
+          <label>布料测试披肩<input id="cape" type="checkbox" role="switch" /></label>
+          <label id="windrow" hidden>风力<input type="range" min="0" max="100" value="45" id="wind" /></label>
+        </section>
+        <div id="stats">
+          <span><small>帧率 FPS</small><strong id="fps">—</strong></span
+          ><span><small>角色三角面</small><strong id="tris">—</strong></span
+          ><span title="根据模型几何、形态键和纹理估算，不含渲染器开销"
+            ><small>显存估算</small><strong id="mem">—</strong></span
+          >
+        </div>
+      </aside>
+      <div class="mobile-tabs">
+        <button id="library"><b data-icon="people"></b>角色库</button
+        ><button id="control"><b data-icon="control"></b>试演设置</button>
+      </div>
+      <div id="drop" hidden>松开以导入本地 VRM 文件</div>
+    </main>
+    <input type="file" id="files" accept=".vrm" multiple hidden />
+    <script type="module" src="/src/studio/main.ts"></script>
+  </body>
+</html>

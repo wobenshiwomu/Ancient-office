@@ -1,0 +1,49 @@
+小克（Claude 拟人角色）三维模型 中文署名与许可说明
+====================================================
+
+一、授权协议：CC BY-NC-SA 4.0（知识共享 署名—非商业性使用—相同方式共享 4.0 国际许可）
+- 许可中文摘要：https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans
+- 许可法律正文：https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+- 核心义务：
+  1) 署名（BY）：使用时须保留作者署名、来源链接与许可证信息；
+  2) 非商业性使用（NC）：不得用于商业性目的（非商业使用）；
+  3) 相同方式共享（SA）：若公开分享改编/衍生模型，须沿用相同的 CC BY-NC-SA 4.0 许可；
+  4) 注明修改：如有修改须清楚注明。
+
+二、完整署名链与来源
+- 角色设计：ZipZipPipe（《大 AI 与小 AI 们》／AI 娘拟人系列；Claude 角色设计 ZipZipPipe）
+  · 原角色视频来源：https://www.bilibili.com/video/BV1tE9XBbErS/
+  · 作者空间：https://space.bilibili.com/4168597
+  · 角色插画合集（含授权声明）：https://www.pixiv.net/artworks/148186519
+  · 原授权声明：作者标注非商业使用、二创同协议（CC BY-NC-SA 4.0）授权，引用须标注作者。
+- 三维模型（3D 建模）：ApprenTice「AI 娘全家桶」（Claude 三维模型）
+  · 原作者空间：https://space.bilibili.com/634972797
+  · 原模型配布页：https://www.aplaybox.com/details/model/3uR3BbUTlkUW
+  · 原包署名说明：依 CC BY-NC-SA 4.0 授权，转载请保留署名、来源及许可证信息，二次创作须遵循相同许可证。
+- VRM 格式转制与适配：VA 项目贡献者
+  · 转制说明：转换为 VRM 1.0，调整站姿和朝向，加入基础表情和五种口型，新增人形骨骼和蒙皮。
+  · 模型来源仓库：https://github.com/yincongcyincong/VA-models
+  · 对应文件：assets/models/ai-girls/02_Claude_V3/model.vrm
+  · 模型许可文件：https://github.com/yincongcyincong/VA-models/blob/main/assets/models/ai-girls/LICENSE.md
+  · 说明：VA 项目源代码采用 Apache-2.0 许可证，仅适用于其代码；本模型资产许可为 CC BY-NC-SA 4.0，两者独立不混用。
+
+三、本包所用原始文件与校验信息
+- 原始文件名：02_Claude_V3.vrm（用户提供源文件）
+- 格式版本：VRM 1.0（22 个人形骨骼映射、18 个表情预设、0 弹簧链）
+- 原始大小：22,693,548 字节
+- 原始文件 SHA-256：68d45e31d4537fab19872629b2363b9971a7461e77d6a0c432fda4a5ea2a2f0c
+- 文件内嵌 meta.authors：ApprenTice (model source)、ZipZipPipe (character design)、VA contributors (VRM adaptation)。
+  （注：VRM 元数据 meta.licenseUrl 字段为 https://vrm.dev/licenses/1.0/ ，而上游配包 LICENSE.md 明确该批模型资产授权为 CC BY-NC-SA 4.0；本包按更严格且明确标注于配包许可的 CC BY-NC-SA 4.0 执行。）
+
+四、本发行包对模型所做的处理与修改说明（按 CC BY-NC-SA 4.0 注明）
+1. 打包形式转换（未改动模型网格、贴图与原始文件字节）：为支持浏览器完全离线双击单文件加载，打包时将原始 .vrm 二进制经 gzip（无损）压缩并 Base64 编码内嵌于 office.html；运行时在本机内存解压还原为原始字节后解析。如需提取原始文件，可从 office.html 中 id 为 claude-vrm-b64 的数据块取出 Base64 解码后再做 gzip 解压，即还原上述 SHA-256 的原始 .vrm。
+2. 运行时姿态适配（不改写模型文件本身）：在办公室场景运行时，软件通过通用人形骨骼（VRM Humanoid）控制骨盆落点与腿部 IK、躯干前倾、头部视线以及手臂/手腕两段 IK，使模型按椅面与键盘位置入座打字或待机；这与原始配包自带的站姿/动作参数不同，属于运行时姿态改编表现。
+
+3. 内置显示与发丝蒙皮修正（运行时不改写原文件）：为适配办公室室内光线、避免脸与袖口过曝，运行时将主材质自发光强度（emissiveIntensity）限制为 0.62。为消除部分橙色长发束被绑到手臂骨造成的拉伸，运行时只对同时满足橙红发色贴图采样证据、头部发区空间包络与手臂权重条件的顶点做局部转移，将移出的手臂权重分配到头（head）与上胸（upperChest）骨骼；发色包络与门控均按原始三角网格邻接关系平滑（不跨 UV/权重不相容的重合层取平均），并保护高肩部/袖核心权重。非发色衣袖与白色衣物顶点不作转移。原包面部 morph 支持顶点本身具有 head 权重，因此不再按空间包络改写面部骨骼权重，避免误伤领结/领口并保留原生脸型与表情 morph。
+4. 内置小克坐姿与裙摆放形（运行时不改写原文件）：仅办公室内置小克启用专用坐姿 profile（小克专用骨盆/前倾参数、肩根静态偏移对称补偿、躯干同步后直接对 raw 蒙皮四肢做 IK、期望肘点在两段骨长约束圆上投影），使左右肘位置对称、手腕/指尖贴合键盘、鞋底贴地。裙摆与髋腿区域采用后蒙皮局部位置修正：对纯肤色的错配内腿点做小幅腿部权重平滑，对裙/衣料可动区域施加绑定边长距离约束、大腿净空与固定扶手盒碰撞投影（含扶手三角形 SAT 检查），并按腿骨姿态签名缓存结果（普通打字帧不重复求解）。上述专用修正不作用于「导入其他本地 VRM」或原创小折。
+
+五、模型许可与代码许可严格分离（不混用）
+- 小克模型资产（含上述运行时演绎与改编分享）适用 CC BY-NC-SA 4.0：仅限非商业性使用，须保留本节署名与来源，公开分享衍生模型须采用同一许可。
+- 本项目软件代码、构建与测试脚本适用项目自身代码条款；three、lucide、@pixiv/three-vrm 等第三方开源运行库分别适用其 MIT 等代码许可证（全文见发行包《许可证.txt》）。VA 代码部分原许可为 Apache-2.0。
+- 代码许可证不覆盖、不授予本模型资产的权利；模型资产的 CC BY-NC-SA 4.0 也不改变上述任何代码的许可证。
+- 本形象为基于 AI 产品的非官方同人拟人创作，与 Anthropic 等品牌官方无隶属或背书关系；“Claude” 名称与相关商标归其权利人所有。

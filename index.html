@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1f2926" />
+    <link rel="icon" href="/studio.svg" type="image/svg+xml" />
+    <title>折线工作室 · AI Agent 办公室</title>
+  </head>
+  <body>
+    <main id="office" aria-label="折线工作室三维办公室">
+      <canvas id="view" aria-label="三维办公室视图" tabindex="0"></canvas>
+      <header class="hud-header">
+        <div class="identity">
+          <div class="mark" aria-hidden="true"><svg viewBox="0 0 30 30"><path d="m5 21 7-12 5 8 3-5 5 9"/></svg></div>
+          <div><h1>折线工作室</h1><span class="identity-caption">FOLDLINE STUDIO</span></div>
+        </div>
+        <button class="status" id="focus-01" type="button" title="聚焦工位 01，查看在岗角色与动作" aria-controls="worker-panel"><span class="focus-label-long">聚焦</span>工位 01</button>
+        <a class="status studio-link" href="./studio.html">试衣间</a>
+        <button class="status" id="reset" type="button" title="返回入口" aria-label="返回入口">
+          <span class="status-icon" aria-hidden="true">↶</span> <span>返回入口</span>
+        </button>
+      </header>
+      <div class="reticle" aria-hidden="true"></div>
+      <div class="touch-pad" aria-label="移动控制">
+        <button type="button" data-key="KeyW" aria-label="向前">↑</button>
+        <button type="button" data-key="KeyA" aria-label="向左">←</button>
+        <button type="button" data-key="KeyS" aria-label="向后">↓</button>
+        <button type="button" data-key="KeyD" aria-label="向右">→</button>
+      </div>
+      <aside class="desk-panel" id="desk-panel" aria-labelledby="desk-title" hidden>
+        <button class="close" id="close-panel" type="button" aria-label="关闭工位详情">×</button>
+        <div class="desk-code" id="desk-code"></div>
+        <h2 id="desk-title"></h2>
+        <p id="desk-description"></p>
+        <div id="desk-worker-entry" class="desk-worker-entry" hidden>
+          <button type="button" id="panel-focus-01" class="mini-btn primary">聚焦工位 · 动作与模型</button>
+        </div>
+      </aside>
+      <aside class="worker-panel" id="worker-panel" aria-labelledby="worker-title" hidden>
+        <button class="close" id="close-worker" type="button" aria-label="恢复漫游并关闭工位面板">×</button>
+        <div class="desk-code">01 / ENVIRONMENT · 工位在岗</div>
+        <h2 id="worker-title">小折</h2>
+        <p class="worker-sub" id="worker-sub">原创示范角色 · 场景设计工位</p>
+        <section class="worker-section">
+          <h3>动作</h3>
+          <div class="seg" role="group" aria-label="工位动作切换">
+            <button type="button" id="action-sit" data-worker-action="sit" aria-pressed="false">入座待机</button>
+            <button type="button" id="action-type" data-worker-action="type" aria-pressed="true">打字</button>
+          </div>
+        </section>
+        <section class="worker-section">
+          <h3>角色模型</h3>
+          <div class="seg" role="group" aria-label="内置角色切换">
+            <button type="button" id="worker-claude" aria-pressed="true" title="切换到小克（内置 CC BY-NC-SA 4.0 模型，非商业使用）">小克</button>
+            <button type="button" id="worker-demo" aria-pressed="false" title="切回小折（原创示范角色）">小折</button>
+          </div>
+          <button type="button" id="worker-import" class="mini-btn wide">导入其他本地 VRM</button>
+        </section>
+        <section class="worker-section">
+          <h3>视角</h3>
+          <div class="btn-row view-row">
+            <button type="button" id="view-close" class="mini-btn">近看工位</button>
+            <button type="button" id="view-front" class="mini-btn">正面近景</button>
+            <button type="button" id="roam-restore" class="mini-btn primary">恢复漫游</button>
+        </section>
+        <p id="worker-status" class="worker-status" role="status" aria-live="polite"></p>
+        <p class="worker-credit" id="worker-credit"></p>
+        <p class="worker-tip">聚焦时可拖拽环视、滚轮缩放；按 WASD 或点「恢复漫游」继续走动。</p>
+      </aside>
+      <input type="file" id="worker-file" accept=".vrm" hidden />
+      <div id="worker-drop" class="worker-drop" hidden>松开以导入本地 VRM 到工位 01</div>
+      <button class="prompt" id="prompt" type="button" hidden><kbd>E</kbd><span id="prompt-label"></span></button>
+      <footer class="hud-footer">
+        <span class="location"><i></i><span id="location">开放办公区</span></span>
+        <div class="controls-hint">
+          <span class="instruction-desktop"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 <span class="hint-divider"></span> 拖拽环视 · 点击屏幕查看工位</span>
+          <span class="instruction-touch">拖拽环视 · 点按屏幕查看工位</span>
+        </div>
+      </footer>
+      <p id="render-error" hidden role="alert">浏览器无法启动三维视图。请在启用 WebGL 的浏览器中打开。</p>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

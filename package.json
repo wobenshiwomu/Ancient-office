@@ -1,0 +1,27 @@
+{
+  "name": "agent-office",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node node_modules/typescript/bin/tsc && node scripts/build.mjs",
+    "preview": "vite preview",
+    "build:offline": "npm run build && node scripts/offline.mjs",
+    "test:offline": "python3 tests/offline_acceptance.py",
+    "test:claude:mesh": "node tests/claude_mesh_regression.mjs",
+    "pack:src": "node scripts/package-src.mjs",
+    "pack:release": "node scripts/package-release.mjs"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.5"
+  },
+  "dependencies": {
+    "@pixiv/three-vrm": "^3.7.0",
+    "lucide": "^1.96.0",
+    "nedo-web-sim": "^0.7.0",
+    "three": "^0.188.0"
+  }
+}

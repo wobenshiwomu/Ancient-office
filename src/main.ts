@@ -1,0 +1,1060 @@
+import './style.css'
+import * as T from 'three'
+import type { VRMHumanBoneName } from '@pixiv/three-vrm'
+import { createOffice, type Workstation } from './office'
+import { stations } from './materials'
+import { batchFurniture } from './batch'
+import { createSample } from './studio/sample'
+import { openVRM, disposeAvatar, type Avatar } from './studio/avatars'
+import { createDeskPose, createClaudePoseRig, type BoneRole, type DeskAnchor, type DeskPose, type PoseStats } from './workpose'
+import { fixBuiltinClaude, createClaudeTextureSampler, type ClaudeFixReport } from './claude-fix'
+import { createClaudeSkirtCorrection, type ClaudeSkirtCorrection } from './claude-skirt'
+
+const byId = (name: string) => document.getElementById(name)!
+const canvas = byId('view') as HTMLCanvasElement
+const panel = byId('desk-panel')
+const prompt = byId('prompt')
+const workerPanel = byId('worker-panel')
+const workerFileInput = byId('worker-file') as HTMLInputElement
+const camera = new T.PerspectiveCamera(66, 1, .045, 140)
+camera.rotation.order = 'YXZ'
+
+function startRenderer() {
+  try {
+    return new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  } catch (error) {
+    byId('render-error').hidden = false
+    throw error
+  }
+}
+const renderer = startRenderer()
+const gl = renderer.getContext()
+const debug = gl.getExtension('WEBGL_debug_renderer_info')
+const software = !!debug && /swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = T.PCFShadowMap
+renderer.shadowMap.autoUpdate = false
+renderer.shadowMap.needsUpdate = true
+const { scene, workstations, obstacles } = createOffice()
+if (software) {
+  // Use simple diffuse surfaces on devices without hardware acceleration.
+  const flat = new Map<T.Material,T.MeshLambertMaterial>()
+  scene.traverse(obj => {
+    if (obj instanceof T.DirectionalLight) obj.shadow.mapSize.set(1024, 1024)
+    if (!(obj instanceof T.Mesh)) return
+    const mat = obj.material
+    if (mat.map) mat.map.anisotropy = 1
+    if (!(mat instanceof T.MeshStandardMaterial)) return
+    if (!flat.has(mat)) flat.set(mat, new T.MeshLambertMaterial({ color: mat.color, map: mat.map }))
+    obj.material = flat.get(mat)!
+  })
+}
+batchFurniture(scene)
+
+// ---------------------------------------------------------------------------
+// Workstation 01 (id=0) resident: original sample Xiao Zhe + generic local VRM.
+// Uses only local in-memory files and never reads or loads external model URLs.
+// ---------------------------------------------------------------------------
+const workerStation = workstations.find(w => w.id === 0) ?? workstations[0]
+const workerAnchor: DeskAnchor = {
+  seatAnchor: workerStation.seatAnchor,
+  seatTopY: workerStation.seatTopY,
+  seatDepth: workerStation.seatDepth,
+  keyboard: workerStation.keyboard,
+  screen: workerStation.screen,
+  forward: workerStation.forward,
+  lateral: workerStation.lateral,
+  floorY: 0,
+  armrests: workerStation.armrests,
+}
+
+type WorkerMode = 'sit' | 'type'
+type CharId = 'claude' | 'sample' | 'custom'
+type ActiveWorker = {
+  kind: 'sample' | 'vrm'
+  charId: CharId
+  avatar: Avatar
+  pose: DeskPose
+  label: string
+  versionLabel: string
+  skirtFix?: ClaudeSkirtCorrection
+}
+
+const disposedAvatars = new WeakSet<Avatar>()
+const customAvatars = new Set<Avatar>()
+const lifecycle = { vrmCreated: 0, vrmDisposed: 0, renderCount: 0, builtinClaudeCreated: 0 }
+function disposeTrackedAvatar(av: Avatar) {
+  if (disposedAvatars.has(av)) return
+  disposedAvatars.add(av)
+  av.root.removeFromParent()
+  if (customAvatars.has(av)) {
+    customAvatars.delete(av)
+    lifecycle.vrmDisposed++
+  }
+  disposeAvatar(av)
+}
+
+const sampleRaw = createSample()
+sampleRaw.root.userData.noBatch = true
+sampleRaw.root.traverse(node => {
+  if (node instanceof T.Mesh) {
+    node.castShadow = true
+    node.receiveShadow = true
+  }
+})
+const sampleAvatar: Avatar = {
+  root: sampleRaw.root,
+  update: (t, action, face, physics) => sampleRaw.update(t, action, face, physics),
+}
+
+function buildSamplePose(): DeskPose {
+  const bones = sampleRaw.bones as Record<string, T.Object3D>
+  const fingers = sampleRaw.fingers as Record<'left' | 'right', T.Object3D[]>
+  return createDeskPose({
+    root: sampleRaw.root,
+    bone: (role: BoneRole) => bones[role],
+    afterBones: () => sampleRaw.root.updateMatrixWorld(true),
+    handInfo: side => ({
+      tipLocal: new T.Vector3(0, -1, 0),
+      palmLocal: new T.Vector3(0, 0, 1),
+      tipOffsetLocal: new T.Vector3(0, -0.08, 0.002),
+      tipLength: 0.08,
+      fingers: fingers[side],
+    }),
+  })
+}
+
+sampleRaw.root.position.set(0, 0, 0)
+sampleRaw.root.rotation.set(0, 0, 0)
+sampleRaw.update(0, 'idle', 'neutral', false)
+const sampleWorker: ActiveWorker = {
+  kind: 'sample',
+  charId: 'sample',
+  avatar: sampleAvatar,
+  pose: buildSamplePose(),
+  label: '小折',
+  versionLabel: '原创示范角色',
+}
+let current: ActiveWorker = sampleWorker
+let claudeWorker: ActiveWorker | null = null
+let claudeFixReport: ClaudeFixReport | null = null
+let claudeLoadPromise: Promise<ActiveWorker> | null = null
+let defaultReady = false
+let defaultError = ''
+let workerMode: WorkerMode = 'type'
+let workerTime = 0
+let lastStats: PoseStats | null = null
+let importTicket = 0
+
+function updateWorkerPose(dt: number) {
+  workerTime += Math.max(0, Math.min(dt, 0.1))
+  current.avatar.update(workerTime, workerMode, 'neutral', true, dt)
+  lastStats = current.pose.apply(workerTime, workerMode, workerAnchor)
+  current.skirtFix?.apply(workerMode, lastStats, workerAnchor)
+}
+
+scene.add(current.avatar.root)
+updateWorkerPose(0)
+
+function updateWorkerUI() {
+  byId('worker-title').textContent = current.label
+  byId('worker-sub').textContent = current.charId === 'claude'
+    ? '内置小克（Claude 拟人） · VRM 1.0 · 场景设计工位'
+    : current.charId === 'sample'
+      ? '原创示范角色 · 场景设计工位'
+      : current.versionLabel + ' · 本地导入 · 场景设计工位'
+  byId('worker-credit').textContent = current.charId === 'claude'
+    ? 'CC BY-NC-SA 4.0（非商业·同方式共享） · 角色设计 ZipZipPipe · 3D ApprenTice · VRM 转制 VA 贡献者 · 坐姿与打包形式改编，详见许可证.txt'
+    : current.charId === 'sample'
+      ? '项目原创示范角色小折 · 随项目代码提供'
+      : '自定义本地 VRM 版权归模型原作者所有，请遵守其授权条款'
+  byId('action-sit').setAttribute('aria-pressed', String(workerMode === 'sit'))
+  byId('action-type').setAttribute('aria-pressed', String(workerMode === 'type'))
+  byId('worker-claude').setAttribute('aria-pressed', String(current.charId === 'claude'))
+  byId('worker-demo').setAttribute('aria-pressed', String(current.charId === 'sample'))
+}
+
+function setWorkerStatus(text: string, isError = false) {
+  const el = byId('worker-status')
+  el.textContent = text
+  el.classList.toggle('error', isError)
+}
+
+function setWorkerAction(mode: WorkerMode) {
+  if (mode !== 'sit' && mode !== 'type') return
+  workerMode = mode
+  updateWorkerUI()
+  updateWorkerPose(0)
+  renderer.shadowMap.needsUpdate = true
+}
+
+// ---------------------------------------------------------------------------
+// Camera roaming and focus-on-workstation modes.
+// ---------------------------------------------------------------------------
+const keys = new Set<string>()
+let target: Workstation | undefined
+let focused = false
+let focusTarget = new T.Vector3()
+let orbitYaw = 0
+let orbitPitch = 0
+let orbitDist = 1.8
+let savedRoamView: { pos: T.Vector3; rot: T.Euler } | null = null
+const forward = new T.Vector3()
+const delta = new T.Vector3()
+const baseSeat = workerStation.seatAnchor
+
+const presets = {
+  close: {
+    pos: baseSeat.clone().add(new T.Vector3(-1.58, 0.83, 1.2)),
+    target: baseSeat.clone().add(new T.Vector3(0.02, 0.45, 0.5)),
+  },
+  front: {
+    pos: baseSeat.clone().add(new T.Vector3(-1.4, 0.79, 1.6)),
+    target: baseSeat.clone().add(new T.Vector3(0, 0.47, 0.6)),
+  },
+}
+// Initial / entry view: proven unobstructed west-aisle camera (passes head and hand visibility, monitor click and mobile checks).
+const entryPos = baseSeat.clone().add(new T.Vector3(-1.66, 0.89, 1.35))
+const entryTarget = baseSeat.clone().add(new T.Vector3(0, 0.49, 0.37))
+
+function rotateHoriz(v: T.Vector3, angle: number) {
+  const c = Math.cos(angle), s = Math.sin(angle)
+  return new T.Vector3(v.x * c + v.z * s, 0, -v.x * s + v.z * c)
+}
+
+function syncFocusState() {
+  byId('office').classList.toggle('is-focused', focused)
+}
+
+function applyOrbitCamera() {
+  const cp = new T.Vector3(
+    Math.sin(orbitYaw) * Math.cos(orbitPitch),
+    Math.sin(orbitPitch),
+    Math.cos(orbitYaw) * Math.cos(orbitPitch),
+  ).multiplyScalar(orbitDist).add(focusTarget)
+  if (cp.y >= 0.6) {
+    camera.position.copy(cp)
+  }
+  const lookPt = focusTarget.clone()
+  if (innerWidth < innerHeight) lookPt.y -= 0.07
+  camera.lookAt(lookPt)
+  camera.updateMatrixWorld(true)
+}
+
+function applyEntryView() {
+  camera.position.copy(entryPos)
+  camera.lookAt(entryTarget)
+  camera.updateMatrixWorld(true)
+}
+
+function openWorkerPanel() {
+  closeDesk()
+  workerPanel.hidden = false
+  updateWorkerUI()
+}
+
+function closeWorkerPanel() {
+  workerPanel.hidden = true
+}
+
+function focusOnWorker(preset: 'close' | 'front' = 'close') {
+  if (!focused) {
+    savedRoamView = { pos: camera.position.clone(), rot: camera.rotation.clone() }
+    focused = true
+  }
+  syncFocusState()
+  let p = presets[preset]
+  if (preset === 'front' && lastStats) {
+    // True/near-front close portrait along the face's gaze direction (looking at monitor):
+    // camera sits between person and monitor (monitor behind camera), face large and clear.
+    const ff = lastStats.faceForward
+    const g = new T.Vector3(ff.x, 0, ff.z)
+    if (g.lengthSq() < 1e-8) g.copy(lastStats.forward)
+    g.normalize()
+    const dirFromFace = rotateHoriz(g, -0.06).normalize()
+    const target = lastStats.facePoint.clone()
+    const pos = target.clone().addScaledVector(dirFromFace, 0.6)
+    pos.y = target.y + 0.06
+    p = { pos, target }
+  }
+  focusTarget.copy(p.target)
+  const off = p.pos.clone().sub(focusTarget)
+  orbitDist = off.length()
+  orbitPitch = Math.asin(Math.max(-1, Math.min(1, off.y / orbitDist)))
+  orbitYaw = Math.atan2(off.x, off.z)
+  applyOrbitCamera()
+  openWorkerPanel()
+  renderer.shadowMap.needsUpdate = true
+}
+
+function restoreRoam(toEntry = false) {
+  focused = false
+  syncFocusState()
+  keys.clear()
+  closeWorkerPanel()
+  if (toEntry) {
+    applyEntryView()
+  } else if (savedRoamView && clearAt(savedRoamView.pos.x, savedRoamView.pos.z)) {
+    camera.position.copy(savedRoamView.pos)
+    camera.rotation.set(savedRoamView.rot.x, savedRoamView.rot.y, savedRoamView.rot.z, 'YXZ')
+  } else {
+    camera.position.copy(presets.close.pos)
+    camera.lookAt(presets.close.target)
+  }
+  camera.updateMatrixWorld(true)
+}
+
+function reset() {
+  keys.clear()
+  closeDesk()
+  focused = false
+  syncFocusState()
+  savedRoamView = null
+  closeWorkerPanel()
+  applyEntryView()
+}
+
+function exitFocusForMove() {
+  if (!focused) return
+  focused = false
+  if (!clearAt(camera.position.x, camera.position.z)) {
+    camera.position.copy(presets.close.pos)
+    camera.lookAt(presets.close.target)
+  }
+  syncFocusState()
+}
+byId('reset').onclick = reset
+reset()
+
+// ---------------------------------------------------------------------------
+// Local VRM import with pre-flight validation, safe swap and resource disposal.
+// ---------------------------------------------------------------------------
+function fileLabel(name: string) {
+  const base = name.replace(/\.vrm$/i, '').trim()
+  return base || '本地 VRM'
+}
+
+function buildVrmWorker(av: Avatar, label: string, charId: 'claude' | 'custom', versionLabel?: string): ActiveWorker {
+  const pose = charId === 'claude'
+    ? createDeskPose(createClaudePoseRig({
+      root: av.root,
+      humanBone: role => av.humanBone ? av.humanBone(role as VRMHumanBoneName) : null,
+      rawBone: role => av.rawBone ? av.rawBone(role as VRMHumanBoneName) : null,
+      syncBones: av.syncBones,
+    }), { profile: 'claude' })
+    : createDeskPose({
+      root: av.root,
+      bone: role => av.humanBone ? av.humanBone(role as VRMHumanBoneName) : null,
+      afterBones: () => {
+        if (av.syncBones) av.syncBones()
+        else av.root.updateMatrixWorld(true)
+      },
+    })
+  return {
+    kind: 'vrm',
+    charId,
+    avatar: av,
+    pose,
+    label,
+    versionLabel: versionLabel ?? av.version ?? 'VRM',
+  }
+}
+
+function activateBuiltIn(next: ActiveWorker, statusText?: string) {
+  if (current !== next) {
+    const prev = current
+    prev.avatar.root.removeFromParent()
+    if (prev.charId === 'custom') disposeTrackedAvatar(prev.avatar)
+    if (next.charId === 'sample') sampleRaw.root.scale.set(1, 1, 1)
+    current = next
+    scene.add(current.avatar.root)
+  }
+  updateWorkerPose(0)
+  updateWorkerUI()
+  if (statusText) setWorkerStatus(statusText)
+  renderer.shadowMap.needsUpdate = true
+}
+
+function base64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64)
+  const out = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+  return out
+}
+
+async function loadBuiltInClaude(): Promise<ActiveWorker> {
+  if (claudeWorker) return claudeWorker
+  if (claudeLoadPromise) return claudeLoadPromise
+  const task = (async () => {
+    if (typeof DecompressionStream === 'undefined') throw new Error('当前浏览器不支持 DecompressionStream，请换新版浏览器')
+    const tag = document.getElementById('claude-vrm-b64')
+    const b64 = tag?.textContent || ''
+    if (b64.length < 1000) throw new Error('离线页面缺少内置小克压缩数据块')
+    const gzBytes = base64ToBytes(b64)
+    const stream = new Blob([gzBytes as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'))
+    const rawBuf = await new Response(stream).arrayBuffer()
+    const expectedRaw = Number(tag?.getAttribute('data-raw-bytes') || rawBuf.byteLength)
+    if (rawBuf.byteLength !== expectedRaw) throw new Error('内置模型解压长度不匹配')
+    const headBytes = Array.from(new Uint8Array(rawBuf, 0, 4)).map(c => String.fromCharCode(c)).join('')
+    if (headBytes !== 'glTF') throw new Error('内置模型不是有效的 GLB/VRM')
+    const file = new File([rawBuf], 'Claude-小克.vrm', { type: 'model/gltf-binary' })
+    const av = await openVRM(file)
+    const sampleColor = createClaudeTextureSampler(av.root)
+    claudeFixReport = fixBuiltinClaude(av.root, name => av.humanBone ? av.humanBone(name) : null, av.rawBone, { sampleColor: sampleColor ?? undefined })
+    av.root.userData.noBatch = true
+    av.root.traverse(node => {
+      if (node instanceof T.Mesh) {
+        node.castShadow = true
+        node.receiveShadow = true
+      }
+    })
+    const worker = buildVrmWorker(av, '小克', 'claude', (av.version ?? 'VRM 1.0') + ' · CC BY-NC-SA 4.0')
+    const skirtFix = createClaudeSkirtCorrection(av.root, {
+      rawBone: name => av.rawBone ? av.rawBone(name) : null,
+      sampleColor,
+    })
+    worker.skirtFix = skirtFix
+    try {
+      av.update(0, workerMode, 'neutral', false, 0)
+      const st = worker.pose.apply(0, workerMode, workerAnchor)
+      skirtFix.apply(workerMode, st, workerAnchor)
+      if (!skirtFix.report.ok || !Number.isFinite(st.hipMid.y) || !Number.isFinite(st.head.y) || st.hipMid.lengthSq() === 0) throw new Error('pose/skirt-fix')
+    } catch (err) {
+      skirtFix.dispose()
+      disposeAvatar(av)
+      throw err
+    }
+    lifecycle.builtinClaudeCreated++
+    claudeWorker = worker
+    return worker
+  })()
+  claudeLoadPromise = task.catch(err => {
+    claudeLoadPromise = null
+    throw err
+  })
+  return claudeLoadPromise
+}
+
+async function switchToClaude() {
+  const token = ++importTicket
+  if (current.charId === 'claude') {
+    updateWorkerUI()
+    setWorkerStatus('当前已是小克在 01 工位在岗。')
+    return
+  }
+  if (claudeWorker) {
+    activateBuiltIn(claudeWorker, '已切回小克（本机缓存复用，CC BY-NC-SA 4.0 非商业模型）。')
+    return
+  }
+  openWorkerPanel()
+  setWorkerStatus('正在本机加载内置小克…')
+  let w: ActiveWorker
+  try {
+    w = await loadBuiltInClaude()
+  } catch (err) {
+    if (token === importTicket) {
+      setWorkerStatus('内置小克加载失败，已保留当前角色：' + (err instanceof Error ? err.message : String(err)), true)
+    }
+    return
+  }
+  if (token !== importTicket) return
+  activateBuiltIn(w, '已切回小克（CC BY-NC-SA 4.0 非商业使用）。')
+}
+
+function switchToSample() {
+  importTicket++
+  if (current.charId === 'sample') {
+    updateWorkerPose(0)
+    updateWorkerUI()
+    setWorkerStatus('当前已是原创示范角色小折。')
+    return
+  }
+  const hadCustom = current.charId === 'custom'
+  activateBuiltIn(sampleWorker, hadCustom ? '已切回原创示范角色小折，导入的自定义 VRM 模型资源已释放。' : '已切换到原创示范角色小折。')
+}
+
+async function importVRMFile(file: File) {
+  if (!/\.vrm$/i.test(file.name)) {
+    openWorkerPanel()
+    setWorkerStatus('请选择 .vrm 格式的本地模型文件。已保留当前角色。', true)
+    return
+  }
+  if (file.size <= 0 || file.size > 512 * 1024 * 1024) {
+    openWorkerPanel()
+    setWorkerStatus('文件为空或过大（上限 512 MB）。已保留当前角色。', true)
+    return
+  }
+  const token = ++importTicket
+  openWorkerPanel()
+  setWorkerStatus('正在本机读取「' + file.name + '」…')
+
+  let av: Avatar
+  try {
+    av = await openVRM(file)
+  } catch {
+    if (token === importTicket) {
+      setWorkerStatus('无法读取「' + file.name + '」：请使用内嵌贴图的 VRM 0.x 或 1.0 文件。已保留当前角色。', true)
+    }
+    return
+  }
+  lifecycle.vrmCreated++
+  customAvatars.add(av)
+  if (token !== importTicket) {
+    disposeTrackedAvatar(av)
+    return
+  }
+
+  // Pre-flight pose check before touching the currently displayed character.
+  let candidate: ActiveWorker
+  try {
+    candidate = buildVrmWorker(av, fileLabel(file.name), 'custom')
+    av.update(workerTime, workerMode, 'neutral', false, 0)
+    const stats = candidate.pose.apply(workerTime, workerMode, workerAnchor)
+    if (!Number.isFinite(stats.hipMid.y) || !Number.isFinite(stats.head.y) || stats.hipMid.lengthSq() === 0) {
+      throw new Error('Non-finite pose')
+    }
+  } catch {
+    disposeTrackedAvatar(av)
+    if (token === importTicket) {
+      setWorkerStatus('该模型的骨骼无法适配当前工位。已保留当前角色。', true)
+    }
+    return
+  }
+
+  const previous = current
+  previous.avatar.root.removeFromParent()
+  if (previous.charId === 'custom') disposeTrackedAvatar(previous.avatar)
+
+  current = candidate
+  av.root.userData.noBatch = true
+  scene.add(av.root)
+  updateWorkerPose(0)
+  updateWorkerUI()
+  setWorkerStatus('已加载「' + file.name + '」（' + current.versionLabel + '），仅在本机内存使用，不请求外部资源。')
+  focusOnWorker('close')
+  renderer.shadowMap.needsUpdate = true
+}
+
+byId('focus-01').onclick = () => focusOnWorker('close')
+byId('panel-focus-01').onclick = () => focusOnWorker('close')
+byId('close-worker').onclick = () => restoreRoam()
+byId('roam-restore').onclick = () => restoreRoam()
+byId('action-sit').onclick = () => setWorkerAction('sit')
+byId('action-type').onclick = () => setWorkerAction('type')
+byId('view-close').onclick = () => focusOnWorker('close')
+byId('view-front').onclick = () => focusOnWorker('front')
+byId('worker-import').onclick = () => {
+  workerFileInput.value = ''
+  workerFileInput.click()
+}
+byId('worker-claude').onclick = () => void switchToClaude()
+byId('worker-demo').onclick = () => switchToSample()
+workerFileInput.onchange = () => {
+  const file = workerFileInput.files?.[0]
+  workerFileInput.value = ''
+  if (file) void importVRMFile(file)
+}
+
+// Default resident of office.html: built-in Xiao Ke seated typing at station 01.
+// Show sample immediately for instant first paint, then swap once VRM is parsed
+// unless the user already made a different choice in the meantime.
+const bootTicket = importTicket
+void loadBuiltInClaude().then(w => {
+  defaultReady = true
+  defaultError = ''
+  if (importTicket !== bootTicket) return
+  activateBuiltIn(w, '小克已在 01 工位上岗打字（CC BY-NC-SA 4.0 非商业使用）。')
+}).catch((err: unknown) => {
+  defaultReady = true
+  defaultError = err instanceof Error ? err.message : String(err)
+  setWorkerStatus('内置小克加载失败，暂以小折在岗：' + defaultError, true)
+})
+
+window.addEventListener('dragover', e => {
+  e.preventDefault()
+  byId('worker-drop').hidden = false
+})
+window.addEventListener('dragleave', e => {
+  if (!e.relatedTarget) byId('worker-drop').hidden = true
+})
+window.addEventListener('drop', e => {
+  e.preventDefault()
+  byId('worker-drop').hidden = true
+  const file = e.dataTransfer?.files?.[0]
+  if (file) void importVRMFile(file)
+})
+
+window.addEventListener('pagehide', e => {
+  if (e.persisted) return
+  importTicket++
+  if (current.charId === 'custom') disposeTrackedAvatar(current.avatar)
+  if (claudeWorker) {
+    claudeWorker.skirtFix?.dispose()
+    disposeTrackedAvatar(claudeWorker.avatar)
+  }
+})
+
+// ---------------------------------------------------------------------------
+// Original interactions: panels, prompt, keyboard, touch pad, pointer, walking.
+// ---------------------------------------------------------------------------
+function updateFocus() {
+  camera.getWorldDirection(forward)
+  let score = .82
+  let selected: Workstation | undefined
+  for (const desk of workstations) {
+    delta.subVectors(desk.position, camera.position)
+    const distance = delta.length()
+    if (distance > 3.1 || (desk.seat.z - desk.position.z) * delta.z > 0) continue
+    const next = forward.dot(delta.normalize()) - distance * .019
+    if (next > score) {
+      score = next
+      selected = desk
+    }
+  }
+  target = selected
+  prompt.hidden = focused || !target || !panel.hidden
+  if (target) byId('prompt-label').textContent = '查看工位 · ' + stations[target.id].name
+}
+function showDesk(desk = target) {
+  if (!desk) return
+  const info = stations[desk.id]
+  byId('desk-code').textContent = String(desk.id + 1).padStart(2, '0') + ' / ' + info.english
+  byId('desk-title').textContent = info.name
+  byId('desk-description').textContent = info.description
+  byId('desk-worker-entry').hidden = desk.id !== 0
+  closeWorkerPanel()
+  panel.hidden = false
+  prompt.hidden = true
+}
+function closeDesk() {
+  panel.hidden = true
+}
+prompt.onclick = () => showDesk()
+byId('close-panel').onclick = closeDesk
+
+const movement = ['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']
+window.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+  if (e.code === 'Escape') {
+    if (!panel.hidden) closeDesk()
+    else restoreRoam()
+  }
+  if (e.code === 'KeyE' && !e.repeat) panel.hidden ? showDesk() : closeDesk()
+  if (movement.includes(e.code)) {
+    e.preventDefault()
+    keys.add(e.code)
+    if (!panel.hidden) closeDesk()
+    exitFocusForMove()
+  }
+})
+window.addEventListener('keyup', e => keys.delete(e.code))
+window.addEventListener('blur', () => keys.clear())
+document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach(button => {
+  const key = button.dataset.key!
+  button.onpointerdown = e => {
+    try { button.setPointerCapture(e.pointerId) } catch { /* synthetic events may not support capture */ }
+    closeDesk()
+    exitFocusForMove()
+    keys.add(key)
+  }
+  button.onlostpointercapture = () => keys.delete(key)
+})
+
+const inputDiag = {
+  pointerDown: 0, pointerUp: 0, mouseDown: 0, mouseUp: 0, click: 0,
+  lastDownXY: null as number[] | null,
+  lastClickDistance: -1,
+  lastClickSelected: -1,
+  lastClickKind: 'none',
+  lastClickHitDesc: '',
+}
+let drag: { id: number; x: number; y: number; length: number } | null = null
+let downScreen: { x: number; y: number } | null = null
+function markPress(x: number, y: number) {
+  downScreen = { x, y }
+  inputDiag.lastDownXY = [x, y]
+}
+canvas.onpointerdown = e => {
+  inputDiag.pointerDown++
+  if (e.button !== 0 || drag) return
+  markPress(e.clientX, e.clientY)
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, length: 0 }
+  try { canvas.setPointerCapture(e.pointerId) } catch { /* drag still tracked on element */ }
+  closeDesk()
+}
+canvas.addEventListener('mousedown', e => {
+  inputDiag.mouseDown++
+  if (e.button !== 0) return
+  if (!downScreen || Math.hypot(e.clientX - downScreen.x, e.clientY - downScreen.y) > 0.01) {
+    markPress(e.clientX, e.clientY)
+  }
+  closeDesk()
+})
+canvas.onpointermove = e => {
+  if (!drag || e.pointerId !== drag.id) return
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y
+  drag.x = e.clientX
+  drag.y = e.clientY
+  drag.length += Math.hypot(dx, dy)
+  const sensitivity = e.pointerType === 'touch' ? .006 : .004
+  if (focused) {
+    const nextYaw = orbitYaw - dx * sensitivity * 1.4
+    const nextPitch = Math.max(-0.1, Math.min(0.95, orbitPitch + dy * sensitivity))
+    const cp = new T.Vector3(
+      Math.sin(nextYaw) * Math.cos(nextPitch),
+      Math.sin(nextPitch),
+      Math.cos(nextYaw) * Math.cos(nextPitch),
+    ).multiplyScalar(orbitDist).add(focusTarget)
+    if (cp.y >= 0.6) {
+      orbitYaw = nextYaw
+      orbitPitch = nextPitch
+      applyOrbitCamera()
+    }
+  } else {
+    camera.rotation.y -= dx * sensitivity
+    camera.rotation.x = T.MathUtils.clamp(camera.rotation.x - dy * sensitivity, -1.37, 1.32)
+  }
+}
+const clickRaycaster = new T.Raycaster()
+
+// Build pinhole camera ray directly from world basis vectors (avoids unproject
+// and projectionMatrixInverse issues), then verify all coordinates are finite.
+function computeCameraRay(clientX: number, clientY: number) {
+  camera.updateMatrixWorld(true)
+  const rect = canvas.getBoundingClientRect()
+  const e = camera.matrixWorld.elements
+  const origin = new T.Vector3(e[12], e[13], e[14])
+  const right = new T.Vector3(e[0], e[1], e[2]).normalize()
+  const up = new T.Vector3(e[4], e[5], e[6]).normalize()
+  const viewDir = new T.Vector3(-e[8], -e[9], -e[10]).normalize()
+  const nx = ((clientX - rect.left) / rect.width) * 2 - 1
+  const ny = 1 - ((clientY - rect.top) / rect.height) * 2
+  const tanHalf = Math.tan(T.MathUtils.degToRad(camera.fov) * 0.5)
+  const dir = viewDir.clone()
+    .addScaledVector(right, nx * tanHalf * camera.aspect)
+    .addScaledVector(up, ny * tanHalf)
+    .normalize()
+  const valid = Number.isFinite(clientX) && Number.isFinite(clientY) && rect.width > 0 && rect.height > 0 && [origin.x, origin.y, origin.z, dir.x, dir.y, dir.z].every(Number.isFinite) && dir.lengthSq() > 0.5
+  return { origin, dir, valid }
+}
+
+// Pick the first opaque surface under the cursor (skipping transparent decals,
+// glass and labels). Only monitor housing or screen meshes open a workstation;
+// clicking keyboard, cups, desk top, plants, lamps, people or floor never opens.
+function pickAt(clientX: number, clientY: number) {
+  scene.updateMatrixWorld(true)
+  const ray = computeCameraRay(clientX, clientY)
+  if (!ray.valid) {
+    return { kind: 'none', stationId: -1, distance: -1, desc: 'invalid-ray', point: [] as number[], rayOrigin: ray.origin.toArray(), rayDir: ray.dir.toArray(), rawCount: -1, finiteCount: -1 }
+  }
+  clickRaycaster.set(ray.origin, ray.dir)
+  clickRaycaster.near = 0
+  clickRaycaster.far = 8
+  const rawHits = clickRaycaster.intersectObjects(scene.children, true)
+  const hits = rawHits
+    .filter(h => Number.isFinite(h.distance) && h.distance >= 0)
+    .sort((a, b) => a.distance - b.distance)
+  const diag = { rayOrigin: ray.origin.toArray(), rayDir: ray.dir.toArray(), rawCount: rawHits.length, finiteCount: hits.length }
+  for (const h of hits) {
+    const obj = h.object
+    if (!(obj instanceof T.Mesh)) continue
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+    if (mats.some(m => m.transparent)) continue
+    if (obj.userData.monitorPart && typeof obj.userData.stationId === 'number') {
+      const stationId = obj.userData.stationId as number
+      return { kind: 'monitor', stationId, distance: h.distance, desc: 'monitor', point: h.point.toArray(), ...diag }
+    }
+    if (isWorkerObject(obj)) {
+      return { kind: 'worker', stationId: -1, distance: h.distance, desc: 'worker', point: h.point.toArray(), ...diag }
+    }
+    const desc = obj.name || (Array.isArray(obj.material) ? 'multi-material' : obj.material.type)
+    return { kind: 'other', stationId: -1, distance: h.distance, desc, point: h.point.toArray(), ...diag }
+  }
+  return { kind: 'none', stationId: -1, distance: -1, desc: 'none', point: [] as number[], ...diag }
+}
+
+function clickSceneAt(clientX: number, clientY: number) {
+  const pick = pickAt(clientX, clientY)
+  inputDiag.lastClickSelected = pick.kind === 'monitor' ? pick.stationId : -1
+  inputDiag.lastClickKind = pick.kind
+  inputDiag.lastClickHitDesc = pick.kind + ':' + (pick.stationId >= 0 ? String(pick.stationId) : pick.desc) + '@' + pick.distance.toFixed(2)
+  if (pick.kind === 'monitor') {
+    const desk = workstations.find(w => w.id === pick.stationId)
+    if (desk) showDesk(desk)
+  }
+}
+// Click selection uses the standard click event with down/up coordinate distance,
+// independent of pointerId/pointer-capture timing; pointer/mouseup only end drag.
+canvas.addEventListener('click', e => {
+  inputDiag.click++
+  const dist = downScreen ? Math.hypot(e.clientX - downScreen.x, e.clientY - downScreen.y) : 0
+  inputDiag.lastClickDistance = dist
+  if (dist > 6) return
+  clickSceneAt(e.clientX, e.clientY)
+})
+canvas.onpointerup = e => {
+  inputDiag.pointerUp++
+  if (drag?.id === e.pointerId) drag = null
+}
+canvas.addEventListener('mouseup', () => {
+  inputDiag.mouseUp++
+  drag = null
+})
+window.addEventListener('pointerup', () => { drag = null })
+window.addEventListener('blur', () => { drag = null })
+canvas.addEventListener('wheel', e => {
+  if (!focused) return
+  e.preventDefault()
+  const nextDist = T.MathUtils.clamp(orbitDist * (1 + e.deltaY * 0.001), 0.35, 3.1)
+  const cp = new T.Vector3(
+    Math.sin(orbitYaw) * Math.cos(orbitPitch),
+    Math.sin(orbitPitch),
+    Math.cos(orbitYaw) * Math.cos(orbitPitch),
+  ).multiplyScalar(nextDist).add(focusTarget)
+  if (cp.y >= 0.6) {
+    orbitDist = nextDist
+    applyOrbitCamera()
+  }
+}, { passive: false })
+
+function clearAt(x: number, z: number) {
+  const radius = .23
+  if (x < -8.96 || x > 9.05 || z < -8.5 || z > 8.24) return false
+  return !obstacles.some(o => {
+    const dx = x - T.MathUtils.clamp(x, o.minX, o.maxX)
+    const dz = z - T.MathUtils.clamp(z, o.minZ, o.maxZ)
+    return dx * dx + dz * dz < radius * radius
+  })
+}
+function walk(dt: number) {
+  const axis = (key: string, alt: string) => Number(keys.has(key) || keys.has(alt))
+  const side = axis('KeyD', 'ArrowRight') - axis('KeyA', 'ArrowLeft')
+  const along = axis('KeyW', 'ArrowUp') - axis('KeyS', 'ArrowDown')
+  if (!along && !side) return
+  const rotation = camera.rotation.y, pos = camera.position
+  const distance = dt * (axis('ShiftLeft', 'ShiftRight') ? 4.6 : 2.75) / Math.hypot(along, side)
+  const dx = distance * (Math.cos(rotation) * side - Math.sin(rotation) * along)
+  const dz = distance * (-Math.sin(rotation) * side - Math.cos(rotation) * along)
+  const steps = Math.ceil(Math.hypot(dx, dz) / .08)
+  for (let i = 0; i < steps; i++) {
+    if (clearAt(pos.x + dx/steps, pos.z)) pos.x += dx/steps
+    if (clearAt(pos.x, pos.z + dz/steps)) pos.z += dz/steps
+  }
+}
+
+function resize() {
+  camera.aspect = innerWidth / innerHeight
+  camera.fov = camera.aspect < .85 ? 79 : 66
+  camera.updateProjectionMatrix()
+  renderer.setPixelRatio(Math.min(devicePixelRatio, software ? 1 : 1.6))
+  renderer.setSize(innerWidth, innerHeight, false)
+}
+window.addEventListener('resize', resize)
+resize()
+updateWorkerUI()
+
+// Test/inspection hooks: read-only scene geometry queries and the same action
+// functions bound to the UI buttons above. No external assets are touched.
+function isWorkerObject(obj: T.Object3D) {
+  for (let p: T.Object3D | null = obj; p; p = p.parent) {
+    if (p === current.avatar.root) return true
+  }
+  return false
+}
+function visibilityCheck() {
+  scene.updateMatrixWorld(true)
+  camera.updateMatrixWorld(true)
+  const v = lastStats
+  if (!v) return { ok: false }
+  const toNdc = (p: T.Vector3) => {
+    const q = p.clone().project(camera)
+    return { x: q.x, y: q.y, z: q.z }
+  }
+  const headTop = v.head.clone().add(new T.Vector3(0, 0.14, 0))
+  const ndcHead = toNdc(v.head)
+  const ndcTop = toNdc(headTop)
+  const handMid = v.wrist.left.clone().add(v.wrist.right).multiplyScalar(0.5)
+  const ndcHands = toNdc(handMid)
+  const raycaster = new T.Raycaster()
+  const lineClear = (targetPos: T.Vector3) => {
+    const dir = targetPos.clone().sub(camera.position)
+    const dist = dir.length()
+    dir.normalize()
+    raycaster.set(camera.position, dir)
+    raycaster.far = dist + 0.05
+    const hits = raycaster
+      .intersectObjects(scene.children, true)
+      .filter(h => Number.isFinite(h.distance) && h.distance >= 0)
+      .sort((a, b) => a.distance - b.distance)
+    for (const h of hits) {
+      const obj = h.object
+      if (!(obj instanceof T.Mesh)) continue
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+      if (mats.some(m => m.transparent)) continue
+      if (isWorkerObject(obj)) return true
+      if (h.distance >= dist - 0.12) return true
+      return false
+    }
+    return true
+  }
+  const headClear = lineClear(v.head)
+  const handsClear = lineClear(handMid)
+  const pixelSpanPx = Math.abs(ndcTop.y - toNdc(v.hipMid).y) * innerHeight * 0.5
+  renderer.render(scene, camera)
+  const g = renderer.getContext()
+  const dw = g.drawingBufferWidth, dh = g.drawingBufferHeight
+  const pxSize = 48
+  const cx = Math.round((ndcHead.x * 0.5 + 0.5) * dw)
+  const cyTop = Math.round((0.5 - ndcHead.y * 0.5) * dh)
+  const rx = Math.max(0, Math.min(dw - pxSize, cx - pxSize / 2))
+  const ryTop = Math.max(0, Math.min(dh - pxSize, cyTop - pxSize / 2))
+  const ryGl = Math.max(0, dh - ryTop - pxSize)
+  const buf = new Uint8Array(pxSize * pxSize * 4)
+  g.readPixels(rx, ryGl, pxSize, pxSize, g.RGBA, g.UNSIGNED_BYTE, buf)
+  const colors = new Set<number>()
+  for (let i = 0; i < buf.length; i += 4) colors.add((buf[i] << 16) | (buf[i + 1] << 8) | buf[i + 2])
+  const ndcFace = toNdc(v.facePoint)
+  const faceSpanNdc = toNdc(v.facePoint.clone().add(new T.Vector3(0.18, 0, 0)))
+  const faceWidthPx = Math.abs(faceSpanNdc.x - ndcFace.x) * dw * 0.5
+  const fcx = Math.round((ndcFace.x * 0.5 + 0.5) * dw), fcyTop = Math.round((0.5 - ndcFace.y * 0.5) * dh)
+  const frx = Math.max(0, Math.min(dw - pxSize, fcx - pxSize / 2))
+  const fryTop = Math.max(0, Math.min(dh - pxSize, fcyTop - pxSize / 2))
+  const fryGl = Math.max(0, dh - fryTop - pxSize)
+  const fbuf = new Uint8Array(pxSize * pxSize * 4)
+  g.readPixels(frx, fryGl, pxSize, pxSize, g.RGBA, g.UNSIGNED_BYTE, fbuf)
+  let whiteCount = 0
+  for (let i = 0; i < fbuf.length; i += 4) if (fbuf[i] > 248 && fbuf[i + 1] > 248 && fbuf[i + 2] > 248) whiteCount++
+  const faceWhiteRatio = whiteCount / (pxSize * pxSize)
+  return {
+    ok: true,
+    headNdc: ndcHead,
+    handsNdc: ndcHands,
+    headClear,
+    handsClear,
+    pixelSpanPx,
+    headPixelColors: colors.size,
+    faceWidthPx,
+    faceWhiteRatio,
+  }
+}
+
+;(window as unknown as Record<string, unknown>).__officeWorker = {
+  getState: () => ({
+    ready: true,
+    defaultReady,
+    defaultError,
+    claudeCached: !!claudeWorker,
+    builtinClaudeCreated: lifecycle.builtinClaudeCreated,
+    focused,
+    action: workerMode,
+    characterKind: current.kind,
+    characterId: current.charId,
+    characterName: current.label,
+    version: current.versionLabel,
+    workstationId: workerStation.id,
+    deskPosition: workerStation.position.toArray(),
+    panelOpen: !workerPanel.hidden,
+    deskPanelOpen: !panel.hidden,
+    vrmCreated: lifecycle.vrmCreated,
+    vrmDisposed: lifecycle.vrmDisposed,
+    activeCustom: current.charId === 'custom' ? 1 : 0,
+    renderCount: lifecycle.renderCount,
+    cameraPos: camera.position.toArray(),
+    cameraRot: [camera.rotation.x, camera.rotation.y, camera.rotation.z],
+    hipMid: lastStats?.hipMid.toArray() ?? [],
+    head: lastStats?.head.toArray() ?? [],
+    wristLeft: lastStats?.wrist.left.toArray() ?? [],
+    wristRight: lastStats?.wrist.right.toArray() ?? [],
+    tipLeft: lastStats?.tip.left.toArray() ?? [],
+    tipRight: lastStats?.tip.right.toArray() ?? [],
+    kneeLeft: lastStats?.knee.left.toArray() ?? [],
+    kneeRight: lastStats?.knee.right.toArray() ?? [],
+    soleLeft: lastStats?.sole.left.toArray() ?? [],
+    soleRight: lastStats?.sole.right.toArray() ?? [],
+    elbowLeft: lastStats?.elbow.left.toArray() ?? [],
+    elbowRight: lastStats?.elbow.right.toArray() ?? [],
+    charForward: new T.Vector3(0, 0, 1).applyQuaternion(current.avatar.root.getWorldQuaternion(new T.Quaternion())).toArray(),
+    faceForward: lastStats?.faceForward.toArray() ?? [],
+    facePoint: lastStats?.facePoint.toArray() ?? [],
+    claudeHairFix: claudeFixReport,
+    skirtFix: current.charId === 'claude' && current.skirtFix ? { ...current.skirtFix.report } : null,
+    skirtFixActive: current.charId === 'claude' && !!current.skirtFix?.report.ok,
+    poseDeltaAttributePresent: (() => {
+      let found = false
+      current.avatar.root.traverse(o => {
+        if (o instanceof T.SkinnedMesh && o.geometry.getAttribute('aClaudePoseDelta')) found = true
+      })
+      return found
+    })(),
+    emissiveIntensity: claudeFixReport ? claudeFixReport.emissiveIntensity : -1,
+    ikErrorMax: lastStats?.ikErrorMax ?? 0,
+    seatTopY: workerAnchor.seatTopY,
+    floorY: workerAnchor.floorY,
+    seatAnchor: workerAnchor.seatAnchor.toArray(),
+    keyboard: workerAnchor.keyboard.toArray(),
+    screen: workerAnchor.screen.toArray(),
+    anchorForward: workerAnchor.forward.toArray(),
+    inScene: current.avatar.root.parent === scene,
+    inputDiag: { ...inputDiag },
+  }),
+  visibility: visibilityCheck,
+  claudeMeshAudit: () => current.charId === 'claude' && current.skirtFix ? current.skirtFix.audit() : null,
+  diagnosticView: (side: 'left' | 'right') => {
+    if (!lastStats || (side !== 'left' && side !== 'right')) return false
+    const fwd = lastStats.forward.clone().setY(0).normalize()
+    const lat = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), fwd).normalize()
+    const target = lastStats.hipMid.clone().add(new T.Vector3(0, 0.06, 0)).addScaledVector(fwd, 0.08)
+    const sideSign = side === 'left' ? 1 : -1
+    camera.position.copy(target).addScaledVector(lat, sideSign * 1.38).add(new T.Vector3(0, 0.1, 0))
+    camera.lookAt(target)
+    camera.updateMatrixWorld(true)
+    focused = false
+    syncFocusState()
+    closeWorkerPanel()
+    prompt.hidden = true
+    renderer.shadowMap.needsUpdate = true
+    return true
+  },
+  project: (x: number, y: number, z: number) => {
+    const v = new T.Vector3(x, y, z).project(camera)
+    const rect = canvas.getBoundingClientRect()
+    return { x: (v.x * 0.5 + 0.5) * rect.width + rect.left, y: (0.5 - v.y * 0.5) * rect.height + rect.top }
+  },
+  clearAt: (x: number, z: number) => clearAt(x, z),
+  probe: (clientX: number, clientY: number) => pickAt(clientX, clientY),
+  isCanvasAt: (clientX: number, clientY: number) => {
+    const el = document.elementFromPoint(clientX, clientY)
+    return el === canvas
+  },
+  stationLocalToWorld: (x: number, y: number, z: number) =>
+    workerStation.group.localToWorld(new T.Vector3(x, y, z)).toArray(),
+  focus: (preset: 'close' | 'front' = 'close') => focusOnWorker(preset),
+  setAction: (mode: WorkerMode) => setWorkerAction(mode),
+  restoreRoam: () => restoreRoam(),
+  switchToSample: () => switchToSample(),
+  switchToClaude: () => switchToClaude(),
+  importFile: (file: File) => importVRMFile(file),
+  obstacles: () => obstacles.map(o => ({ ...o })),
+}
+
+let last = performance.now()
+let shadowTick = 0
+function frame(now: number) {
+  const dt = T.MathUtils.clamp((now - last) / 1000, 0, .16)
+  if (keys.size) walk(dt)
+  last = now
+  updateWorkerPose(dt)
+  updateFocus()
+  if (focused) {
+    byId('location').textContent = '工位 01 · ' + stations[0].name
+  } else {
+    const { x, z } = camera.position
+    byId('location').textContent = x > 4.17 && z < -1.73 ? '会议室' : x > 4.5 && z > -.2 ? '休息区' : x < -7 ? '窗边走廊' : '开放办公区'
+  }
+  shadowTick++
+  if (!software || shadowTick % 3 === 0) renderer.shadowMap.needsUpdate = true
+  renderer.render(scene, camera)
+  lifecycle.renderCount++
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)

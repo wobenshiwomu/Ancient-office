@@ -1,0 +1,87 @@
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createHash } from 'node:crypto'
+import { gzipSync } from 'node:zlib'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const read = (name) => readFileSync(resolve(root, name), 'utf8')
+const icon = Buffer.from(read('dist/studio.svg')).toString('base64')
+const license = ['three', 'lucide', '@pixiv/three-vrm']
+  .map((name) => name + '\n' + read('node_modules/' + name + '/LICENSE'))
+  .join('\n')
+mkdirSync(resolve(root, 'dist/portable'), { recursive: true })
+
+const CLAUDE_SHA = process.env.CLAUDE_VRM_SHA256 || '68d45e31d4537fab19872629b2363b9971a7461e77d6a0c432fda4a5ea2a2f0c'
+const vrmPath = process.env.CLAUDE_VRM_PATH || resolve(root, 'assets-local/claude.vrm')
+
+// Strip inline script/style bodies with linear indexOf scans (no heavy regex on base64).
+function stripInlineBodies(html) {
+  let out = ''
+  let pos = 0
+  while (pos < html.length) {
+    const si = html.indexOf('<script', pos)
+    const ti = html.indexOf('<style', pos)
+    const next = si < 0 ? ti : ti < 0 ? si : Math.min(si, ti)
+    if (next < 0) {
+      out += html.slice(pos)
+      break
+    }
+    const tag = next === si ? 'script' : 'style'
+    out += html.slice(pos, next)
+    const openEnd = html.indexOf('>', next)
+    if (openEnd < 0) break
+    const close = html.indexOf('</' + tag + '>', openEnd)
+    if (close < 0) break
+    pos = close + tag.length + 3
+  }
+  return out
+}
+
+function removeModulePreloadLinks(html) {
+  // Only run on small pre-embed HTML, never on the multi-MB base64 payload.
+  return html.replace(/<link\b[^>]*modulepreload[^>]*>/gi, '')
+}
+
+function bundle(input, output, embedClaude) {
+  const page = read('dist/' + input)
+  const js = page.match(/<script [^>]*src="\/(assets\/[^"]+\.js)"[^>]*><\/script>/)
+  const css = page.match(/<link [^>]*href="\/(assets\/[^"]+\.css)"[^>]*>/)
+  if (!js || !css) throw new Error('Missing built entry or stylesheet. Run npm run build first.')
+  const script = read('dist/' + js[1]).replace(/<\/script/gi, '<\\/script')
+  let offline = page
+    .replace('/studio.svg', 'data:image/svg+xml;base64,' + icon)
+    .replace('href="./index.html"', 'href="./office.html"')
+    .replace('href="./studio.html"', 'href="./index.html"')
+    .replace(css[0], () => '<style>' + read('dist/' + css[1]) + '</style>')
+    .replace(js[0], () => '<script type="module">\n/*! ' + license + '*/\n' + script + '\n</script>')
+  offline = removeModulePreloadLinks(offline)
+
+  if (embedClaude) {
+    const raw = readFileSync(vrmPath)
+    const sha = createHash('sha256').update(raw).digest('hex')
+    if (sha !== CLAUDE_SHA) {
+      throw new Error(`Claude VRM SHA-256 mismatch at ${vrmPath}: expected ${CLAUDE_SHA}, got ${sha}. Copy the user-provided 02_Claude_V3.vrm to ${vrmPath}.`)
+    }
+    if (raw.subarray(0, 4).toString('ascii') !== 'glTF') throw new Error('Claude VRM is not a GLB container.')
+    const gz = gzipSync(raw, { level: 9 })
+    const b64 = gz.toString('base64')
+    const dataTag = `<script type="application/octet-stream" id="claude-vrm-b64" data-raw-bytes="${raw.length}">${b64}</script>\n`
+    const anchor = offline.indexOf('<script type="module">')
+    if (anchor < 0) throw new Error('Inline module script tag not found for embedding Claude VRM.')
+    offline = offline.slice(0, anchor) + dataTag + offline.slice(anchor)
+    console.log(`Embedded Claude VRM gzip+base64: raw=${raw.length} B, gzip=${gz.length} B, base64=${b64.length} B`)
+  }
+
+  const markup = stripInlineBodies(offline)
+  if (/<script\b[^>]*\bsrc=/i.test(markup) || /<link\b[^>]*\brel=["']stylesheet["']/i.test(markup) || /<link\b[^>]*\brel=["']modulepreload["']/i.test(markup)) {
+    throw new Error('Offline export still contains external script/stylesheet/preload tags: ' + output)
+  }
+  const outPath = resolve(root, 'dist/portable/' + output)
+  writeFileSync(outPath, offline)
+  const size = readFileSync(outPath).length
+  console.log(`Created dist/portable/${output} (${size} bytes)`)
+}
+
+bundle('index.html', 'office.html', true)
+bundle('studio.html', 'index.html', false)
