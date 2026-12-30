@@ -29,7 +29,7 @@
 1. **空间发区包络没有发色判定**：`hairE` 完全按头/肩几何距离计算，白衣/肩袖/橙花纹衣物可进入包络；本次新增颜色拒绝统计实测有 **1,209 个**空间候选因贴图颜色非发色被明确拒绝。
 2. **跨层权重平均 + 只平滑非零邻域 + 截断前四权重**：重合位置不同 UV 层先平均权重，再对选中邻域做整权重向量 Laplacian，最后按每个顶点各自 top4 截断归一。相邻点因此会进入完全不同的骨骼权重。后续修复还验证到“平滑后再乘未平滑的逐像素颜色 gate”同样会制造相邻权重断崖。
 3. **空间面部包络误伤领结/领口**：旧面部 `faceBase` 区域覆盖头下约 20–25 cm、z 前伸很大的位置，误把领结/领口装饰顶点从 `Spine1/Spine2` 改为 `Head=1`，邻点仍留胸骨权重，产生 1 cm → 18 cm 新长边。
-   - 本模型 13 个 facial morph（blink/happy/aa/ih/ou/ee/oh 等）有非零位移的支持顶点共 **1,501 个**，其中 `nonHead > 0.4` 的顶点数为 **0**；它们的 head 权重均值本来就是 **0.996163**。所以真实脸型由原生 head 权重和 morph 保证，空间面部权重改写应关闭。
+   - 本模型 13 个 facial morph（blink/happy/aa/ih/ou/ee/oh 等）有非零位移的支持顶点共 **1,501 个**。其中前下巴有 **76 个**顶点混入 neck/spine 权重，最低 head 权重约 **0.69**。静态绑定姿势看不出问题，打字前倾时这些点会被躯干拖动，形成尖下巴。
 
 ### 2.3 髋腿/裙摆与手肘根因
 
@@ -42,7 +42,7 @@
 ### `src/claude-fix.ts`
 
 - 保留材质自发光上限 `0.62`。
-- **彻底移除空间面部权重改写**：`faceCoreCount=0`，原生面部权重与全部 morph target 属性不变；报告输出 `morphFaceVertices`、前后 head 权重均值与 `morphFaceWeightMaxDelta` 供测试直接断言。
+- **增加前下巴定向权重修复**：`faceCoreCount=0` 继续保持，锁定前下巴 morph 顶点，把 neck/spine 权重归一到 head；领结和领口不进入修复包络。报告额外输出 `jawFixVertices`、前后 head 权重均值与最大变化量。
 - 发丝转移必须同时满足：橙红发色 RGB 概率、头部发区空间包络、原手臂权重；并加肩部权重保护（`shoulderFactor`）和袖核心保护。
 - 只在原始三角形拓扑及“位置重合且原权重相容”的顶点之间做邻接；`hairBase`、`remField`、`hairGate` 三个标量场都**包含 0 值邻居**做拓扑平滑，最终权重不跨层平均。这样相邻点不会一端去 head、一端留手臂。
 - 无贴图采样器时返回 `ok:false` 且不修改权重，绝不退化为盲猜几何包络。测试在 Node 中显式传真实贴图采样器，生产在浏览器 canvas 采样。
@@ -73,7 +73,7 @@
 - `ActiveWorker.skirtFix` 只在 `loadBuiltInClaude` 创建；`importVRMFile` 的 custom worker 不创建它，通用 profile 不变。切角色缓存复用逻辑和释放生命周期保留，页面卸载时先 `skirtFix.dispose()`。
 - 新增只读/诊断测试接口：`getState().skirtFix`、`skirtFixActive`、`poseDeltaAttributePresent`、`claudeMeshAudit()`、`diagnosticView('left'|'right')`。`diagnosticView` 只移动相机、关闭遮挡面板的 UI 卡片，不隐藏或替换任何模型/服装/头发。
 - `scripts/zip-utils.mjs` 增加排除 `.analysis`；`package.json` 的 `build` 改为 `node node_modules/typescript/bin/tsc && node scripts/build.mjs`（在 Termux 缺 `/usr/bin/env` 时也可直接 `npm run build`），新增 `test:claude:mesh`。
-- `tests/offline_acceptance.py`：套件 5 的面部断言改为 morph 权重不变；新增套件 6；只选纯静态套件（如套件 0）时不 import playwright、不启动浏览器即可运行。
+- `tests/offline_acceptance.py`：套件 5、6 增加前下巴定向权重修复断言；只选纯静态套件（如套件 0）时不 import playwright、不启动浏览器即可运行。
 
 ## 4. 本机实际执行的测试与数据
 
@@ -99,8 +99,10 @@ CLAUDE_VRM_PATH=$HOME/codex-workspace/ai-avatars/02_Claude_V3.vrm npm run test:c
 | 空间候选被发色拒绝 | 1,209 | >100 |
 | `faceCoreCount`（空间面部改写） | 0 | =0 |
 | morph 面支持顶点数 | 1,501 | >1000 |
-| morph 面平均 head 权重 before → after | 0.9961633 → 0.9961633 | 差 <1e-7 |
-| morph 面单顶点最大权重变化 | **0** | <1e-7 |
+| morph 面平均 head 权重 before → after | 0.9961633 → 1.0000000 | 下巴定向修复后提升 |
+| 下巴修复顶点数 | **76** | >40 |
+| 下巴 head 权重 before → after | 0.9242252 → 1.0000000 | after >0.999 |
+| 下巴单顶点最大权重变化 | **0.3098039** | >0.2 |
 | 自发光强度 | 0.62 | ≤0.62 |
 
 **四条指定边（cm）随时间范围**

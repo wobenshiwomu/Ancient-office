@@ -23,6 +23,10 @@ export type ClaudeFixReport = {
   morphFaceHeadWeightBefore: number
   morphFaceHeadWeightAfter: number
   morphFaceWeightMaxDelta: number
+  jawFixVertices: number
+  jawHeadWeightBefore: number
+  jawHeadWeightAfter: number
+  jawWeightMaxDelta: number
   reason?: string
 }
 
@@ -120,9 +124,9 @@ function writeTopFour(
 }
 
 // Runtime-only repairs for built-in Xiao Ke (original .vrm bytes never modified):
-// - Cap emissive intensity for indoor exposure; preserve native facial weights/morphs.
-//   Facial morph support vertices are already head-bound; the legacy spatial face
-//   envelope caught collar/bow-tie vertices and caused long spikes.
+// - Cap emissive intensity for indoor exposure and repair the lower-jaw skin rows.
+//   The small jaw loop has neck/spine influence in the source rig, which pulls the
+//   chin during the desk lean. Facial morph attributes themselves remain intact.
 // - Hair arm-weight transfer requires orange-red texture evidence AND hair spatial
 //   envelope. Geometry alone never authorizes a transfer. Only scalar envelopes are
 //   smoothed on topology; full weight vectors are never cross-averaged.
@@ -147,6 +151,7 @@ export function fixBuiltinClaude(
   const emptyFace = {
     faceCoreBefore: 0, faceCoreAfter: 0, faceCoreCount: 0,
     morphFaceVertices: 0, morphFaceHeadWeightBefore: 0, morphFaceHeadWeightAfter: 0, morphFaceWeightMaxDelta: 0,
+    jawFixVertices: 0, jawHeadWeightBefore: 0, jawHeadWeightAfter: 0, jawWeightMaxDelta: 0,
   }
   const sampleColor = createClaudeTextureSampler(root, options.sampleColor)
   if (!sampleColor) {
@@ -249,6 +254,25 @@ export function fixBuiltinClaude(
     morphFace[i] = maxDelta > 0.0008 ? 1 : 0
   }
 
+  // The lowest facial loop carries a small amount of neck and spine weight.
+  // It fits in the bind pose, then gets pulled down when the torso leans over
+  // the desk. Restrict this repair to morph-support vertices on the front
+  // lower face so the collar and bow stay untouched.
+  const headInverse = headNode.matrixWorld.clone().invert()
+  const jawFace = new Uint8Array(n)
+  let jawFixVertices = 0
+  let jawBeforeSum = 0
+  for (let i = 0; i < n; i++) {
+    if (!morphFace[i]) continue
+    const local = new T.Vector3(restP[i * 3], restP[i * 3 + 1], restP[i * 3 + 2]).applyMatrix4(headInverse)
+    if (local.y >= 0.075 || local.z >= -0.008) continue
+    const headWeight = W[i * nb + headSlot]
+    if (headWeight >= 0.995) continue
+    jawFace[i] = 1
+    jawFixVertices++
+    jawBeforeSum += headWeight
+  }
+
   const weightDistance = (a: number, b: number) => {
     let d = 0
     for (let s = 0; s < nb; s++) d += Math.abs(W[a * nb + s] - W[b * nb + s])
@@ -319,6 +343,22 @@ export function fixBuiltinClaude(
   }
 
   const WT = new Float32Array(W)
+  let jawHeadDeltaMax = 0
+  let jawAfterSum = 0
+  for (let i = 0; i < n; i++) {
+    if (!jawFace[i]) continue
+    const base = i * nb
+    const before = WT[base + headSlot]
+    let moved = 0
+    for (let s = 0; s < nb; s++) {
+      if (s === headSlot) continue
+      moved += WT[base + s]
+      WT[base + s] = 0
+    }
+    WT[base + headSlot] = before + moved
+    jawAfterSum += WT[base + headSlot]
+    jawHeadDeltaMax = Math.max(jawHeadDeltaMax, Math.abs(WT[base + headSlot] - before))
+  }
   const remRaw = new Float32Array(n)
   for (let i = 0; i < n; i++) remRaw[i] = smoothstep(0.04, 0.6, hairEnv[i]) * 0.96
   let remField = remRaw
@@ -414,5 +454,9 @@ export function fixBuiltinClaude(
     morphFaceHeadWeightBefore: morphFaceVertices > 0 ? morphBeforeSum / morphFaceVertices : 0,
     morphFaceHeadWeightAfter: morphFaceVertices > 0 ? morphAfterSum / morphFaceVertices : 0,
     morphFaceWeightMaxDelta: morphWeightMaxDelta,
+    jawFixVertices,
+    jawHeadWeightBefore: jawFixVertices > 0 ? jawBeforeSum / jawFixVertices : 0,
+    jawHeadWeightAfter: jawFixVertices > 0 ? jawAfterSum / jawFixVertices : 0,
+    jawWeightMaxDelta: jawHeadDeltaMax,
   }
 }

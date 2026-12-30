@@ -174,8 +174,10 @@ try {
       assert.ok(full.fixReport.colorRejectedVertices > 100, '发色颜色门控未拒绝非发色候选')
       assert.equal(full.fixReport.faceCoreCount, 0, '不应再做空间面部权重改写')
       assert.ok(full.fixReport.morphFaceVertices > 1000, 'morph 面顶点识别数量异常')
-      assert.ok(Math.abs(full.fixReport.morphFaceHeadWeightBefore - full.fixReport.morphFaceHeadWeightAfter) < 1e-7, 'morph 面平均 head 权重改变')
-      assert.ok(full.fixReport.morphFaceWeightMaxDelta < 1e-7, `morph 面权重被改动: ${full.fixReport.morphFaceWeightMaxDelta}`)
+      assert.ok(full.fixReport.jawFixVertices > 40, `下巴异常蒙皮修复顶点不足: ${full.fixReport.jawFixVertices}`)
+      assert.ok(full.fixReport.jawHeadWeightAfter > 0.999, `下巴修复后 head 权重不足: ${full.fixReport.jawHeadWeightAfter}`)
+      assert.ok(full.fixReport.jawWeightMaxDelta > 0.2, `下巴修复没有移除躯干权重: ${full.fixReport.jawWeightMaxDelta}`)
+      assert.ok(full.fixReport.morphFaceHeadWeightAfter > full.fixReport.morphFaceHeadWeightBefore, 'morph 面没有应用下巴权重修复')
       assert.ok(full.fixReport.emissiveIntensity >= 0 && full.fixReport.emissiveIntensity <= 0.62, '自发光上限异常')
       assert.ok(full.seatFix.report.ok && full.seatFix.report.legSkinWeightModified > 0, '内腿权重专项未执行')
 
