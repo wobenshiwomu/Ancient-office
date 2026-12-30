@@ -1,0 +1,136 @@
+{
+  "repo": "https://github.com/yincongcyincong/VA-models",
+  "commit": "60f4d72a736375735257a0ef0a228d18000c116b",
+  "license": "CC BY-NC-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode",
+  "attribution": {
+    "original_character_design": "ZipZipPipe《大 AI 与小 AI 们》(https://www.bilibili.com/video/BV1tE9XBbErS/)",
+    "deepseek_original": "上善无形 原创角色，ZipZipPipe 二次设计",
+    "model_3d": "ApprenTice AI 娘全家桶 (https://www.aplaybox.com/details/model/3uR3BbUTlkUW, https://space.bilibili.com/634972797)",
+    "vrm_conversion": "VA 项目贡献者（VRM 1.0，站姿朝向调整、基础表情与五种口型、九款新增人形骨骼蒙皮）"
+  },
+  "total_bytes": 397141456,
+  "all_verified": true,
+  "files": [
+    {
+      "character": "DeepSeek",
+      "filename": "01_DeepSeek_V7.vrm",
+      "source_repo_path": "assets/models/ai-girls/01_DeepSeek_V7/model.vrm",
+      "page_url": "https://github.com/yincongcyincong/VA-models/blob/60f4d72a736375735257a0ef0a228d18000c116b/assets/models/ai-girls/01_DeepSeek_V7/model.vrm",
+      "bytes": 30280380,
+      "sha256": "15ef743dd4120c862750b24fc438305d0ef49c7880e6ccd6b3d26e99593b072f",
+      "vrm_spec": "VRM 1.0",
+      "meta_version": "AI Girls, VA body and face adaptation",
+      "license": "CC BY-NC-SA 4.0",
+      "verified": true
+    },
+    {
+      "character": "Claude",
+      "filename": "02_Claude_V3.vrm",
+      "source_repo_path": "assets/models/ai-girls/02_Claude_V3/model.vrm",
+      "page_url": "https://github.com/yincongcyincong/VA-models/blob/60f4d72a736375735257a0ef0a228d18000c116b/assets/models/ai-girls/02_Claude_V3/model.vrm",
+      "bytes": 22693548,
+      "sha256": "68d45e31d4537fab19872629b2363b9971a7461e77d6a0c432fda4a5ea2a2f0c",
+      "vrm_spec": "VRM 1.0",
+      "meta_version": "AI Girls, VA body and face adaptation",
+      "license": "CC BY-NC-SA 4.0",
+      "verified": true
+    },
+    {
+      "character": "GPT (ChatGPT)",
+      "filename": "03_GPT_V2.vrm",
+      "source_repo_path": "assets/models/ai-girls/03_GPT_V2/model.vrm",
+      "page_url": "https://github.com/yincongcyincong/VA-models/blob/60f4d72a736375735257a0ef0a228d18000c116b/assets/models/ai-girls/03_GPT_V2/model.vrm",
+      "bytes": 27341400,
+      "sha256": "51982aea39d504f1b5d5430fc6e971d09661402d37e6af2f732bb3b642ccfc80",
+      "vrm_spec": "VRM 1.0",
+      "meta_version": "AI Girls, VA body and face adaptation",
+      "license": "CC BY-NC-SA 4.0",
+      "verified": true
+    },
+    {
+      "character": "Gemini",
+      "filename": "04_Gemini_V2.vrm",
+      "source_repo_path": "assets/models/ai-girls/04_Gemini_V2/model.vrm",
+      "page_url": "https://github.com/yincongcyincong/VA-models/blob/60f4d72a736375735257a0ef0a228d18000c116b/assets/models/ai-girls/04_Gemini_V2/model.vrm",
+      "bytes": 59798384,
+      "sha256": "c3ad47c001fb1e0b4dfcad4549ef85a8dabe010510e208922e2587264bf6fccf",
+      "vrm_spec": "VRM 1.0",
+      "meta_version": "AI Girls, VA body and face adaptation",
+      "license": "CC BY-NC-SA 4.0",
+      "verified": true
+    },
+    {
+      "character": "GLM",
+      "filename": "05_GLM_V1.vrm",
+      "source_repo_path": "assets/models/ai-girls/05_GLM_V1/model.vrm",
+      "page_url": "https://github.com/yincongcyincong/VA-models/blob/60f4d72a736375735257a0ef0a228d18000c116b/assets/models/ai-girls/05_GLM_V1/model.vrm",
+      "bytes": 26422944,
+      "sha256": "a5d4460d7d714b4313bcc226ba473c22ed6ce2ba534aef9a83f810a00d69ccd6",
+      "vrm_spec": "VRM 1.0",
+      "meta_version": "AI Girls, VA body and face adaptation",
+      "license": "CC BY-NC-SA 4.0",
+      "verified": true
+    },
+    {
+      "character": "Grok",
+      "filename": "06_Grok_V1.vrm",
+      "source_repo_path": "assets/models/ai-girls/06_Grok_V1/model.vrm",
+      "page_url": "https://github.com/yincongcyincong/VA-models/blob/60f4d72a736375735257a0ef0a228d18000c116b/assets/models/ai-girls/06_Grok_V1/model.vrm",
+      "bytes": 28617708,
+      "sha256": "941aa8fb40f75bcdd9698d57fce6c08cb4cd60367bdb5d4966628355ed934428",
+      "vrm_spec": "VRM 1.0",
+      "meta_version": "AI Girls, VA body and face adaptation",
+      "license": "CC BY-NC-SA 4.0",
+      "verified": true
+    },
+    {
+      "character": "Qwen",
+      "filename": "07_Qwen_V1.vrm",
+      "source_repo_path": "assets/models/ai-girls/07_Qwen_V1/model.vrm",
+      "page_url": "https://github.com/yincongcyincong/VA-models/blob/60f4d72a736375735257a0ef0a228d18000c116b/assets/models/ai-girls/07_Qwen_V1/model.vrm",
+      "bytes": 27356988,
+      "sha256": "8f02cb6686bcf49b5fe47b035161fb03253db30e339879f4a6dc15c92aa1216d",
+      "vrm_spec": "VRM 1.0",
+      "meta_version": "AI Girls, VA body and face adaptation",
+      "license": "CC BY-NC-SA 4.0",
+      "verified": true
+    },
+    {
+      "character": "Kimi",
+      "filename": "08_Kimi_V1.vrm",
+      "source_repo_path": "assets/models/ai-girls/08_Kimi_V1/model.vrm",
+      "page_url": "https://github.com/yincongcyincong/VA-models/blob/60f4d72a736375735257a0ef0a228d18000c116b/assets/models/ai-girls/08_Kimi_V1/model.vrm",
+      "bytes": 62572004,
+      "sha256": "08f17854688e0c8bab14d313316b2c478a40b792508aa42d053ff856a363a383",
+      "vrm_spec": "VRM 1.0",
+      "meta_version": "AI Girls, VA body and face adaptation",
+      "license": "CC BY-NC-SA 4.0",
+      "verified": true
+    },
+    {
+      "character": "MiniMax",
+      "filename": "09_MiniMax_V2.vrm",
+      "source_repo_path": "assets/models/ai-girls/09_MiniMax_V2/model.vrm",
+      "page_url": "https://github.com/yincongcyincong/VA-models/blob/60f4d72a736375735257a0ef0a228d18000c116b/assets/models/ai-girls/09_MiniMax_V2/model.vrm",
+      "bytes": 60704836,
+      "sha256": "0bc82fbbe1d2004296b80099354139f4e6af24953ce1a5a7af6412ff3970621f",
+      "vrm_spec": "VRM 1.0",
+      "meta_version": "AI Girls, VA body and face adaptation",
+      "license": "CC BY-NC-SA 4.0",
+      "verified": true
+    },
+    {
+      "character": "豆包",
+      "filename": "10_豆包_V2.vrm",
+      "source_repo_path": "assets/models/ai-girls/10_豆包_V2/model.vrm",
+      "page_url": "https://github.com/yincongcyincong/VA-models/blob/60f4d72a736375735257a0ef0a228d18000c116b/assets/models/ai-girls/10_%E8%B1%86%E5%8C%85_V2/model.vrm",
+      "bytes": 51353264,
+      "sha256": "af8d2b6361643bc991c997662362f47afcf43beb76a447227028451e8a52837c",
+      "vrm_spec": "VRM 1.0",
+      "meta_version": "AI Girls, VA body and face adaptation",
+      "license": "CC BY-NC-SA 4.0",
+      "verified": true
+    }
+  ]
+}

@@ -177,8 +177,8 @@ try {
       assert.ok(full.fixReport.jawFixVertices > 20, `下巴异常蒙皮修复顶点不足: ${full.fixReport.jawFixVertices}`)
       assert.ok(full.fixReport.jawHeadWeightAfter > 0.999, `下巴修复后 head 权重不足: ${full.fixReport.jawHeadWeightAfter}`)
       assert.ok(full.fixReport.jawWeightMaxDelta > 0.2, `下巴修复没有移除躯干权重: ${full.fixReport.jawWeightMaxDelta}`)
-      assert.equal(full.fixReport.jawGeometryVertices, 0, '面部原始几何轮廓保持不改写')
-      assert.ok(full.fixReport.morphFaceHeadWeightAfter > full.fixReport.morphFaceHeadWeightBefore, 'morph 面没有应用下巴权重修复')
+      assert.ok(full.fixReport.jawGeometryVertices >= 20 && full.fixReport.jawGeometryLiftMax > 0.005, '确认的尖端点完成小幅连续抬升')
+      assert.ok(full.fixReport.morphFaceHeadWeightAfter >= full.fixReport.morphFaceHeadWeightBefore - 1e-6, '原始 morph 面权重未被降低')
       assert.ok(full.fixReport.emissiveIntensity >= 0 && full.fixReport.emissiveIntensity <= 0.62, '自发光上限异常')
       assert.ok(full.seatFix.report.ok && full.seatFix.report.legSkinWeightModified > 0, '内腿权重专项未执行')
 

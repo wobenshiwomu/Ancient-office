@@ -261,9 +261,30 @@ export function fixBuiltinClaude(
 
   // The lowest facial loop carries a small amount of neck and spine weight.
   // It fits in the bind pose, then gets pulled down when the torso leans over
-  // the desk. Restrict this repair to morph-support vertices on the front
-  // lower face so the collar and bow stay untouched.
+  // the desk. First grow a local topology component from morph-backed skin
+  // vertices. This keeps a pale collar/neck island out of the repair even when
+  // its sampled texture color resembles skin.
   const headInverse = headNode.matrixWorld.clone().invert()
+  const jawRegion = (p: T.Vector3) => p.x > 0.005 && p.x < 0.055 && p.y > 0.02 && p.y < 0.10 && p.z > -0.05 && p.z < 0.02
+  const jawConnected = new Uint8Array(n)
+  const jawQueue: number[] = []
+  for (let i = 0; i < n; i++) {
+    const local = new T.Vector3(restP[i * 3], restP[i * 3 + 1], restP[i * 3 + 2]).applyMatrix4(headInverse)
+    if (faceSkin[i] && morphFace[i] && jawRegion(local)) {
+      jawConnected[i] = 1
+      jawQueue.push(i)
+    }
+  }
+  for (let cursor = 0; cursor < jawQueue.length; cursor++) {
+    const i = jawQueue[cursor]
+    for (const q of adj[i]) {
+      if (jawConnected[q] || !faceSkin[q]) continue
+      const local = new T.Vector3(restP[q * 3], restP[q * 3 + 1], restP[q * 3 + 2]).applyMatrix4(headInverse)
+      if (!jawRegion(local)) continue
+      jawConnected[q] = 1
+      jawQueue.push(q)
+    }
+  }
   const jawFace = new Uint8Array(n)
   let jawFixVertices = 0
   let jawBeforeSum = 0
@@ -271,7 +292,7 @@ export function fixBuiltinClaude(
   let jawGeometryLiftMax = 0
   for (let i = 0; i < n; i++) {
     const local = new T.Vector3(restP[i * 3], restP[i * 3 + 1], restP[i * 3 + 2]).applyMatrix4(headInverse)
-    const lowerJaw = morphFace[i] && local.y < 0.09 && local.z < 0 && Math.abs(local.x) < 0.1
+    const lowerJaw = jawConnected[i] && !morphFace[i] && local.y > 0.035 && local.y < 0.075 && W[i * nb + headSlot] < 0.95
     if (!lowerJaw) continue
     const headWeight = W[i * nb + headSlot]
     if (headWeight < 0.95) {
@@ -279,6 +300,23 @@ export function fixBuiltinClaude(
       jawFixVertices++
       jawBeforeSum += headWeight
     }
+  }
+
+  // The confirmed non-morph chin points also form the visible tip. Apply a
+  // small upward correction only to that confirmed set, leaving the rest of
+  // the face and all morph vertices untouched.
+  const meshInverse = mesh.matrixWorld.clone().invert()
+  for (let i = 0; i < n; i++) {
+    if (!jawFace[i]) continue
+    const local = new T.Vector3(restP[i * 3], restP[i * 3 + 1], restP[i * 3 + 2]).applyMatrix4(headInverse)
+    if (local.y < 0.035 || local.y > 0.075 || local.z > 0.01) continue
+    const lift = 0.008 * (1 - smoothstep(0.050, 0.075, local.y))
+    if (lift <= 1e-6) continue
+    local.y += lift
+    const corrected = local.applyMatrix4(headNode.matrixWorld).applyMatrix4(meshInverse)
+    posAttr.setXYZ(i, corrected.x, corrected.y, corrected.z)
+    jawGeometryVertices++
+    jawGeometryLiftMax = Math.max(jawGeometryLiftMax, lift)
   }
 
   const weightDistance = (a: number, b: number) => {
@@ -358,10 +396,12 @@ export function fixBuiltinClaude(
     const base = i * nb
     const before = WT[base + headSlot]
     let moved = 0
+    const retained = 0.0
     for (let s = 0; s < nb; s++) {
       if (s === headSlot) continue
-      moved += WT[base + s]
-      WT[base + s] = 0
+      const shift = WT[base + s] * (1 - retained)
+      WT[base + s] -= shift
+      moved += shift
     }
     WT[base + headSlot] = before + moved
     jawAfterSum += WT[base + headSlot]

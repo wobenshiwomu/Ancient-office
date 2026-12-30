@@ -4,6 +4,16 @@
 
 项目提供两类内置角色供 01 工位切换：**小克**（默认）与原创示范角色 **小折**，并支持随时导入其他本地 `.vrm` 文件临时替换，可随时切回小克或小折。试衣间独立运行，默认展示原创小折（试衣间不内嵌小克模型数据）。
 
+## 第二阶段行为演示
+
+办公室行为状态机、动作导演和寻路模块位于 `src/behavior.ts`、`src/behavior-director.ts` 与 `src/navigation.ts`。`src/gemini-cat-demo.ts` 提供一个不依赖 Three.js 的确定性演示，使用 `AI-Avatars/VRM/04_Gemini_V2.vrm` 作为 **Gemini 猫猫** 的角色身份，覆盖空闲、思考、工作、搜索资料、完成、休息与协作寻路。
+
+运行演示测试：
+
+```sh
+node --experimental-strip-types --test tests/gemini-cat-demo.test.mjs
+```
+
 ## 角色资产署名与许可（重要）
 
 小克三维模型采用 **CC BY-NC-SA 4.0（知识共享 署名—非商业性使用—相同方式共享 4.0 国际许可）**，仅限非商业用途：
