@@ -27,6 +27,8 @@ export type ClaudeFixReport = {
   jawHeadWeightBefore: number
   jawHeadWeightAfter: number
   jawWeightMaxDelta: number
+  jawGeometryVertices: number
+  jawGeometryLiftMax: number
   reason?: string
 }
 
@@ -152,6 +154,7 @@ export function fixBuiltinClaude(
     faceCoreBefore: 0, faceCoreAfter: 0, faceCoreCount: 0,
     morphFaceVertices: 0, morphFaceHeadWeightBefore: 0, morphFaceHeadWeightAfter: 0, morphFaceWeightMaxDelta: 0,
     jawFixVertices: 0, jawHeadWeightBefore: 0, jawHeadWeightAfter: 0, jawWeightMaxDelta: 0,
+    jawGeometryVertices: 0, jawGeometryLiftMax: 0,
   }
   const sampleColor = createClaudeTextureSampler(root, options.sampleColor)
   if (!sampleColor) {
@@ -262,15 +265,46 @@ export function fixBuiltinClaude(
   const jawFace = new Uint8Array(n)
   let jawFixVertices = 0
   let jawBeforeSum = 0
+  let jawGeometryVertices = 0
+  let jawGeometryLiftMax = 0
+  const meshInverse = mesh.matrixWorld.clone().invert()
+  const jawGeometryFace = new Uint8Array(n)
   for (let i = 0; i < n; i++) {
     if (!morphFace[i]) continue
     const local = new T.Vector3(restP[i * 3], restP[i * 3 + 1], restP[i * 3 + 2]).applyMatrix4(headInverse)
-    if (local.y >= 0.075 || local.z >= -0.008) continue
+    const lowerJaw = local.y < 0.080
+    if (!lowerJaw) continue
+    jawGeometryFace[i] = 1
     const headWeight = W[i * nb + headSlot]
-    if (headWeight >= 0.995) continue
-    jawFace[i] = 1
-    jawFixVertices++
-    jawBeforeSum += headWeight
+    if (headWeight < 0.995) {
+      jawFace[i] = 1
+      jawFixVertices++
+      jawBeforeSum += headWeight
+    }
+
+  }
+
+  // Include the immediate facial boundary ring. The source jaw outline has a
+  // few non-morph vertices that still participate in the same narrow cone.
+  for (let i = 0; i < n; i++) {
+    if (!jawGeometryFace[i]) continue
+    for (const q of adj[i]) {
+      const local = new T.Vector3(restP[q * 3], restP[q * 3 + 1], restP[q * 3 + 2]).applyMatrix4(headInverse)
+      if (local.y < 0.086 && W[q * nb + headSlot] > 0.75) jawGeometryFace[q] = 1
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    if (!jawGeometryFace[i]) continue
+    const local = new T.Vector3(restP[i * 3], restP[i * 3 + 1], restP[i * 3 + 2]).applyMatrix4(headInverse)
+    const lift = 0.008 * (1 - smoothstep(0.058, 0.071, local.y))
+    const widen = 1 + 0.30 * (1 - smoothstep(0.058, 0.082, local.y))
+    if (lift <= 1e-6 && widen <= 1.0001) continue
+    local.y += lift
+    local.x = 0.030 + (local.x - 0.030) * widen
+    const corrected = local.applyMatrix4(headNode.matrixWorld).applyMatrix4(meshInverse)
+    posAttr.setXYZ(i, corrected.x, corrected.y, corrected.z)
+    jawGeometryVertices++
+    jawGeometryLiftMax = Math.max(jawGeometryLiftMax, lift)
   }
 
   const weightDistance = (a: number, b: number) => {
@@ -458,5 +492,7 @@ export function fixBuiltinClaude(
     jawHeadWeightBefore: jawFixVertices > 0 ? jawBeforeSum / jawFixVertices : 0,
     jawHeadWeightAfter: jawFixVertices > 0 ? jawAfterSum / jawFixVertices : 0,
     jawWeightMaxDelta: jawHeadDeltaMax,
+    jawGeometryVertices,
+    jawGeometryLiftMax,
   }
 }

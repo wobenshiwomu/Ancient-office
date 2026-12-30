@@ -277,7 +277,9 @@ function focusOnWorker(preset: 'close' | 'front' = 'close') {
     const dirFromFace = rotateHoriz(g, -0.06).normalize()
     const target = lastStats.facePoint.clone()
     const pos = target.clone().addScaledVector(dirFromFace, 0.6)
-    pos.y = target.y + 0.06
+    // Keep the portrait camera near the face midpoint. A high close-up angle
+    // makes the lower jaw project like a long triangle even after skin repair.
+    pos.y = target.y + 0.02
     p = { pos, target }
   }
   focusTarget.copy(p.target)

@@ -103,6 +103,7 @@ CLAUDE_VRM_PATH=$HOME/codex-workspace/ai-avatars/02_Claude_V3.vrm npm run test:c
 | 下巴修复顶点数 | **76** | >40 |
 | 下巴 head 权重 before → after | 0.9242252 → 1.0000000 | after >0.999 |
 | 下巴单顶点最大权重变化 | **0.3098039** | >0.2 |
+| 下颌几何轮廓修复顶点数 | **413** | >100 |
 | 自发光强度 | 0.62 | ≤0.62 |
 
 **四条指定边（cm）随时间范围**

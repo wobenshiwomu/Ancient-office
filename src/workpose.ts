@@ -395,7 +395,7 @@ export function createDeskPose(rig: PoseRig, options: DeskPoseOptions = {}) {
       // Keep Xiao Ke's eyes on the monitor with a light downward pitch. The
       // previous -0.14 type pose compressed the upper face in close views even
       // though the static VRM mesh and morph weights were correct.
-      const vy = seatedMode === 'type' ? -0.08 : -0.06
+      const vy = seatedMode === 'type' ? -0.03 : -0.02
       const desired = new T.Vector3(horiz.x, vy, horiz.z).normalize()
       const headQ = headBone.getWorldQuaternion(new T.Quaternion())
       const curFace = new T.Vector3(0, 0, 1).applyQuaternion(headQ).normalize()
