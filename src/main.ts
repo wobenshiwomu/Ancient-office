@@ -9,6 +9,7 @@ import { openVRM, disposeAvatar, type Avatar } from './studio/avatars'
 import { createDeskPose, createClaudePoseRig, type BoneRole, type DeskAnchor, type DeskPose, type PoseStats } from './workpose'
 import { fixBuiltinClaude, createClaudeTextureSampler, type ClaudeFixReport } from './claude-fix'
 import { createClaudeSkirtCorrection, type ClaudeSkirtCorrection } from './claude-skirt'
+import { createNedoClothDriver, type NedoClothDriver } from './nedo-cloth'
 
 const byId = (name: string) => document.getElementById(name)!
 const canvas = byId('view') as HTMLCanvasElement
@@ -78,6 +79,7 @@ type ActiveWorker = {
   label: string
   versionLabel: string
   skirtFix?: ClaudeSkirtCorrection
+  nedoCloth?: NedoClothDriver
 }
 
 const disposedAvatars = new WeakSet<Avatar>()
@@ -151,6 +153,7 @@ function updateWorkerPose(dt: number) {
   current.avatar.update(workerTime, workerMode, 'neutral', true, dt)
   lastStats = current.pose.apply(workerTime, workerMode, workerAnchor)
   current.skirtFix?.apply(workerMode, lastStats, workerAnchor)
+  current.nedoCloth?.apply(dt, workerMode, lastStats, workerAnchor)
 }
 
 scene.add(current.avatar.root)
@@ -414,6 +417,15 @@ async function loadBuiltInClaude(): Promise<ActiveWorker> {
       sampleColor,
     })
     worker.skirtFix = skirtFix
+    if (skirtFix.clothSource) {
+      const nedoCloth = createNedoClothDriver(
+        skirtFix.clothSource,
+        name => av.rawBone ? av.rawBone(name) : null,
+        workerAnchor,
+      )
+      worker.nedoCloth = nedoCloth
+      void nedoCloth.start()
+    }
     try {
       av.update(0, workerMode, 'neutral', false, 0)
       const st = worker.pose.apply(0, workerMode, workerAnchor)
@@ -590,6 +602,7 @@ window.addEventListener('pagehide', e => {
   if (current.charId === 'custom') disposeTrackedAvatar(current.avatar)
   if (claudeWorker) {
     claudeWorker.skirtFix?.dispose()
+    claudeWorker.nedoCloth?.dispose()
     disposeTrackedAvatar(claudeWorker.avatar)
   }
 })
@@ -979,6 +992,7 @@ function visibilityCheck() {
     claudeHairFix: claudeFixReport,
     skirtFix: current.charId === 'claude' && current.skirtFix ? { ...current.skirtFix.report } : null,
     skirtFixActive: current.charId === 'claude' && !!current.skirtFix?.report.ok,
+    nedoCloth: current.charId === 'claude' && current.nedoCloth ? { ...current.nedoCloth.report } : null,
     poseDeltaAttributePresent: (() => {
       let found = false
       current.avatar.root.traverse(o => {
@@ -1005,7 +1019,9 @@ function visibilityCheck() {
     const lat = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), fwd).normalize()
     const target = lastStats.hipMid.clone().add(new T.Vector3(0, 0.06, 0)).addScaledVector(fwd, 0.08)
     const sideSign = side === 'left' ? 1 : -1
-    camera.position.copy(target).addScaledVector(lat, sideSign * 1.38).add(new T.Vector3(0, 0.1, 0))
+    // Give the side diagnostic view enough lateral distance to keep both hands
+    // and the skirt edge inside a narrow mobile viewport.
+    camera.position.copy(target).addScaledVector(lat, sideSign * 1.68).add(new T.Vector3(0, 0.1, 0))
     camera.lookAt(target)
     camera.updateMatrixWorld(true)
     focused = false

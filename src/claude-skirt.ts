@@ -47,7 +47,24 @@ export type ClaudeSkirtCorrection = {
   report: ClaudeSkirtReport
   apply: (mode: 'sit' | 'type', stats: PoseStats, anchor: DeskAnchor) => void
   audit: () => ClaudeSkirtAudit
+  /** Optional cloth topology/pose bridge consumed by the NeDO WebGPU sidecar. */
+  clothSource?: ClaudeClothSource
   dispose: () => void
+}
+
+export type ClaudeClothSource = {
+  /** Active skirt vertices in world space, packed xyz. */
+  positions: Float32Array
+  /** Local triangle topology for the packed active-vertex positions. */
+  triangles: Uint32Array
+  /** Boundary and non-cloth active vertices held by the skin pose. */
+  pinnedVertices: Uint32Array
+  /** Vertices that NeDO may move and that are written back to the skirt delta shader. */
+  mobileVertices: Uint32Array
+  /** Refresh the current skinned target pose into the supplied output buffer. */
+  getPositions: (out: Float32Array) => void
+  /** Apply a packed NeDO world-space snapshot to the existing skirt delta attribute. */
+  applyPositions: (positions: Float32Array) => void
 }
 
 const ARM_ROLES: VRMHumanBoneName[] = [
@@ -448,6 +465,19 @@ export function createClaudeSkirtCorrection(root: T.Object3D, options: ClaudeSki
   }
   const triOffsets = new Uint32Array(skirtTriangles)
 
+  // NeDO receives a compact manifold-like cloth patch. The active union already
+  // contains every endpoint of every triangle touching a mobile skirt vertex, so
+  // these triangles can be remapped without exposing unrelated body vertices.
+  const clothTriList: number[] = []
+  for (let ti = 0; ti < triOffsets.length; ti++) {
+    const t = triOffsets[ti]
+    const a = slotAct[ia[t]], b = slotAct[ia[t + 1]], c = slotAct[ia[t + 2]]
+    if (a >= 0 && b >= 0 && c >= 0 && a !== b && b !== c && c !== a) clothTriList.push(a, b, c)
+  }
+  const clothTriangles = new Uint32Array(clothTriList)
+  const pinnedVertices = new Uint32Array(activeList.filter(i => mobility[i] <= 0.015).map(i => slotAct[i]))
+  const mobileVertices = new Uint32Array(activeList.filter(i => mobility[i] > 0.015).map(i => slotAct[i]))
+
   const rawUL = [options.rawBone('leftUpperLeg'), options.rawBone('rightUpperLeg')]
   const rawLL = [options.rawBone('leftLowerLeg'), options.rawBone('rightLowerLeg')]
   const boneM = bones.map(() => new T.Matrix4())
@@ -693,6 +723,27 @@ export function createClaudeSkirtCorrection(root: T.Object3D, options: ClaudeSki
     return out
   }
 
+  function getClothPositions(out: Float32Array) {
+    fastSkinActive()
+    if (out.length !== nAct * 3) throw new Error('cloth position buffer length mismatch')
+    out.set(currentW)
+  }
+
+  function applyClothPositions(positions: Float32Array) {
+    if (positions.length !== nAct * 3) return
+    // Refresh the skinned pose first. The NeDO snapshot is world-space while the
+    // render correction is injected after Three.js skinning in mesh-local space.
+    fastSkinActive()
+    invWorld.copy(mesh.matrixWorld).invert()
+    for (const slot of mobileVertices) {
+      const gi = globalAct[slot]
+      curL.set(currentW[slot * 3], currentW[slot * 3 + 1], currentW[slot * 3 + 2]).applyMatrix4(invWorld)
+      finL.set(positions[slot * 3], positions[slot * 3 + 1], positions[slot * 3 + 2]).applyMatrix4(invWorld)
+      deltaAttr.setXYZ(gi, finL.x - curL.x, finL.y - curL.y, finL.z - curL.z)
+    }
+    deltaAttr.needsUpdate = true
+  }
+
   function audit(): ClaudeSkirtAudit {
     const pos = exactPositions()
     const targetEdgesCm = TARGET_PAIRS.map(([a, b]) => Math.hypot(
@@ -766,10 +817,22 @@ export function createClaudeSkirtCorrection(root: T.Object3D, options: ClaudeSki
     }
   }
 
+  // Populate the initial world-space skin pose before exposing the NeDO source.
+  // The correction is normally applied immediately after construction, but the
+  // async sidecar may start before the first animation frame.
+  fastSkinActive()
   return {
     report,
     apply,
     audit,
+    clothSource: {
+      positions: new Float32Array(currentW),
+      triangles: clothTriangles,
+      pinnedVertices,
+      mobileVertices,
+      getPositions: getClothPositions,
+      applyPositions: applyClothPositions,
+    },
     dispose: () => {
       for (const undo of undoMaterials) undo()
       geo.deleteAttribute('aClaudePoseDelta')

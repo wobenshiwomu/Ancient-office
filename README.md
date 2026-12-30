@@ -79,6 +79,14 @@ npm run build:offline
 - 运行时 `src/main.ts` 读取该数据块，用浏览器原生 `DecompressionStream('gzip')` 在本机内存解压并通过 `openVRM` 解析（GLB 字节长度与魔数双重校验），全程无任何 `fetch` 或网络请求，兼容 `file://` 与 `set_content` 离线测试。
 - 若原始文件缺失或 SHA-256 不符，`offline.mjs` 会直接报错退出并打印实际哈希，确保产出的 `office.html` 一定包含正确的小克。
 
+## NeDO 裙摆碰撞增强
+
+办公室内置小克会在浏览器提供 WebGPU 且 NeDO 权重可访问时，额外启动 `nedo-web-sim` 布料 sidecar。它会焊接裙摆 UV 重复点，使用腿部和手臂胶囊体、椅子扶手与坐垫盒体作为碰撞体，并把 NeDO 的异步快照写回现有裙摆形变属性。当前的 CPU/PBD 裙摆修正仍保留，用于 WebGPU 不可用、权重缺失或浏览器回读失败时的回退路径。
+
+NeDO 只处理衣物和身体碰撞。脸部网格、表情 morph 与骨骼权重继续由小克专用修正和坐姿 IK 处理。面部俯角已收轻，避免打字姿势让上脸区域产生压缩观感。
+
+`nedo-web-sim` 代码按 Apache-2.0 使用。它随包提供的默认 NeDO 预训练权重受上游研究用途限制。发行构建不会把这些权重复制到 `dist/portable` 或发行 ZIP，因此离线发行包默认走现有回退修正。开发服务器或部署环境提供对应权重文件时，NeDO 路径才会启用。
+
 ## 离线验收测试（Python Playwright）
 
 云端具备 Python `playwright` 与 Chromium（自动查找 `/usr/bin/chromium`，也可用 `CHROMIUM_PATH` 指定）时：
