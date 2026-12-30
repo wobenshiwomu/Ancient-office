@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gemini 猫猫 · 行为状态演示</title>
+    <style>
+      :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; overflow: hidden; background: radial-gradient(circle at 50% 15%, #3c456f, #171a2d 58%, #0b0d18); color: #eef0ff; }
+      #app { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) 330px; }
+      #stage { position: relative; min-height: 100vh; }
+      canvas { width: 100%; height: 100%; display: block; }
+      #panel { padding: 24px 20px; background: rgba(12, 15, 31, .84); border-left: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(16px); overflow: auto; }
+      h1 { margin: 0 0 5px; font-size: 23px; }
+      .sub { margin: 0 0 22px; color: #aeb5e3; font-size: 13px; }
+      .status { border: 1px solid rgba(171, 181, 255, .32); border-radius: 14px; padding: 15px; margin-bottom: 18px; background: linear-gradient(145deg, rgba(88, 91, 180, .35), rgba(35, 37, 79, .42)); }
+      .state { font-size: 30px; font-weight: 750; color: #d9ddff; }
+      .meta { margin-top: 7px; color: #bfc5e7; font-size: 13px; line-height: 1.55; }
+      .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      button { border: 1px solid rgba(184, 191, 255, .28); border-radius: 10px; padding: 10px 8px; background: #202442; color: #eef0ff; cursor: pointer; font: inherit; }
+      button:hover, button.active { background: #575ab0; border-color: #aab0ff; }
+      .wide { width: 100%; margin-top: 10px; }
+      .hint { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.1); color: #8f97c3; font-size: 12px; line-height: 1.6; }
+      #loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #d9ddff; font-size: 16px; }
+      @media (max-width: 760px) { #app { grid-template-columns: 1fr; grid-template-rows: minmax(50vh, 1fr) auto; } #stage { min-height: 52vh; } #panel { border-left: 0; border-top: 1px solid rgba(255,255,255,.12); } body { overflow: auto; } }
+    </style>
+  </head>
+  <body>
+    <main id="app">
+      <section id="stage"><canvas id="view"></canvas><div id="loading">正在加载 Gemini 猫猫…</div></section>
+      <aside id="panel">
+        <h1>Gemini 猫猫</h1>
+        <p class="sub">行为状态机体验页 · 真实 VRM</p>
+        <section class="status" aria-live="polite">
+          <div class="state" id="state">空闲</div>
+          <div class="meta" id="detail">准备发呆</div>
+        </section>
+        <div class="grid" id="states"></div>
+        <button class="wide" id="auto">开始自动循环</button>
+        <button class="wide" id="collaborate">触发协作寻路</button>
+        <p class="hint">手动切换会立即观察状态动作。自动循环会依次经过思考、工作、搜索资料、完成任务和休息。协作按钮会生成前往其他工位的导航路径。</p>
+      </aside>
+    </main>
+    <script type="module" src="/src/gemini-demo-page.ts"></script>
+  </body>
+</html>
