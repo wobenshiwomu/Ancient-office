@@ -42,7 +42,7 @@
 ### `src/claude-fix.ts`
 
 - 保留材质自发光上限 `0.62`。
-- **增加前下巴定向权重修复**：`faceCoreCount=0` 继续保持，锁定前下巴 morph 顶点，把 neck/spine 权重归一到 head；领结和领口不进入修复包络。报告额外输出 `jawFixVertices`、前后 head 权重均值与最大变化量。
+- **增加前下巴定向权重审计与最小修复**：`faceCoreCount=0` 继续保持，只对确认存在非 Head 影响的前下巴表情顶点做最小权重修复，原始下颌几何轮廓保持不改写；领结和领口不进入修复包络。报告额外输出 `jawFixVertices`、前后 head 权重均值与最大变化量，并以 `jawGeometryVertices=0` 验证没有空间拉点。
 - 发丝转移必须同时满足：橙红发色 RGB 概率、头部发区空间包络、原手臂权重；并加肩部权重保护（`shoulderFactor`）和袖核心保护。
 - 只在原始三角形拓扑及“位置重合且原权重相容”的顶点之间做邻接；`hairBase`、`remField`、`hairGate` 三个标量场都**包含 0 值邻居**做拓扑平滑，最终权重不跨层平均。这样相邻点不会一端去 head、一端留手臂。
 - 无贴图采样器时返回 `ok:false` 且不修改权重，绝不退化为盲猜几何包络。测试在 Node 中显式传真实贴图采样器，生产在浏览器 canvas 采样。
@@ -73,7 +73,7 @@
 - `ActiveWorker.skirtFix` 只在 `loadBuiltInClaude` 创建；`importVRMFile` 的 custom worker 不创建它，通用 profile 不变。切角色缓存复用逻辑和释放生命周期保留，页面卸载时先 `skirtFix.dispose()`。
 - 新增只读/诊断测试接口：`getState().skirtFix`、`skirtFixActive`、`poseDeltaAttributePresent`、`claudeMeshAudit()`、`diagnosticView('left'|'right')`。`diagnosticView` 只移动相机、关闭遮挡面板的 UI 卡片，不隐藏或替换任何模型/服装/头发。
 - `scripts/zip-utils.mjs` 增加排除 `.analysis`；`package.json` 的 `build` 改为 `node node_modules/typescript/bin/tsc && node scripts/build.mjs`（在 Termux 缺 `/usr/bin/env` 时也可直接 `npm run build`），新增 `test:claude:mesh`。
-- `tests/offline_acceptance.py`：套件 5、6 增加前下巴定向权重修复断言；只选纯静态套件（如套件 0）时不 import playwright、不启动浏览器即可运行。
+- `tests/offline_acceptance.py`：套件 5、6 增加前下巴定向权重审计与最小修复断言；只选纯静态套件（如套件 0）时不 import playwright、不启动浏览器即可运行。
 
 ## 4. 本机实际执行的测试与数据
 

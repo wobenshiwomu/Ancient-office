@@ -269,67 +269,16 @@ export function fixBuiltinClaude(
   let jawBeforeSum = 0
   let jawGeometryVertices = 0
   let jawGeometryLiftMax = 0
-  const meshInverse = mesh.matrixWorld.clone().invert()
-  const jawGeometryFace = new Uint8Array(n)
-  const faceRegion = new Uint8Array(n)
-  const faceQueue: number[] = []
-  for (let i = 0; i < n; i++) {
-    if (!morphFace[i]) continue
-    const local = new T.Vector3(restP[i * 3], restP[i * 3 + 1], restP[i * 3 + 2]).applyMatrix4(headInverse)
-    if (local.y < 0.09 && local.z < 0) {
-      faceRegion[i] = 1
-      faceQueue.push(i)
-    }
-  }
-  for (let qi = 0; qi < faceQueue.length; qi++) {
-    const i = faceQueue[qi]
-    for (const q of adj[i]) {
-      if (faceRegion[q] || !faceSkin[q]) continue
-      const local = new T.Vector3(restP[q * 3], restP[q * 3 + 1], restP[q * 3 + 2]).applyMatrix4(headInverse)
-      if (local.y < 0.03 || local.y > 0.13 || local.z < -0.09 || local.z > 0.01 || Math.abs(local.x) > 0.1) continue
-      faceRegion[q] = 1
-      faceQueue.push(q)
-    }
-  }
-  let jawCenterXSum = 0
-  let jawCenterXCount = 0
   for (let i = 0; i < n; i++) {
     const local = new T.Vector3(restP[i * 3], restP[i * 3 + 1], restP[i * 3 + 2]).applyMatrix4(headInverse)
-    const lowerJaw = faceRegion[i] && local.y < 0.085
+    const lowerJaw = morphFace[i] && local.y < 0.09 && local.z < 0 && Math.abs(local.x) < 0.1
     if (!lowerJaw) continue
-    jawGeometryFace[i] = 1
-    jawCenterXSum += local.x
-    jawCenterXCount++
     const headWeight = W[i * nb + headSlot]
-    if (headWeight < 0.995) {
+    if (headWeight < 0.95) {
       jawFace[i] = 1
       jawFixVertices++
       jawBeforeSum += headWeight
     }
-  }
-  const jawCenterX = jawCenterXCount > 0 ? jawCenterXSum / jawCenterXCount : 0
-
-  // Include the immediate facial boundary ring. The source jaw outline has a
-  // few non-morph vertices that still participate in the same narrow cone.
-  for (let i = 0; i < n; i++) {
-    if (!jawGeometryFace[i]) continue
-    for (const q of adj[i]) {
-      const local = new T.Vector3(restP[q * 3], restP[q * 3 + 1], restP[q * 3 + 2]).applyMatrix4(headInverse)
-      if (local.y < 0.086 && W[q * nb + headSlot] > 0.75) jawGeometryFace[q] = 1
-    }
-  }
-  for (let i = 0; i < n; i++) {
-    if (!jawGeometryFace[i]) continue
-    const local = new T.Vector3(restP[i * 3], restP[i * 3 + 1], restP[i * 3 + 2]).applyMatrix4(headInverse)
-    const lift = 0.012 * (1 - smoothstep(0.056, 0.072, local.y))
-    const widen = 1 + 0.85 * (1 - smoothstep(0.056, 0.084, local.y))
-    if (lift <= 1e-6 && widen <= 1.0001) continue
-    local.y += lift
-    local.x = jawCenterX + (local.x - jawCenterX) * widen
-    const corrected = local.applyMatrix4(headNode.matrixWorld).applyMatrix4(meshInverse)
-    posAttr.setXYZ(i, corrected.x, corrected.y, corrected.z)
-    jawGeometryVertices++
-    jawGeometryLiftMax = Math.max(jawGeometryLiftMax, lift)
   }
 
   const weightDistance = (a: number, b: number) => {
