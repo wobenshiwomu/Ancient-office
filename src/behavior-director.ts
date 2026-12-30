@@ -250,8 +250,12 @@ function actionFromState(state: BehaviorState, target: InteractionTarget): Actio
   return 'idle'
 }
 
-function targetForAction(action: ActionTag, target: InteractionTarget) {
+function targetForAction(action: ActionTag, target: InteractionTarget, interactionInactive = false) {
   if (target !== 'none') return target
+  // A resting posture can also mean waiting at the current desk. Callers that
+  // explicitly mark interaction inactive should keep the target empty instead
+  // of being redirected to the break-area convention.
+  if (action === 'resting' && interactionInactive) return 'none'
   if (action === 'typing') return 'keyboard'
   if (action === 'using-mouse') return 'mouse'
   if (action === 'looking-at-screen') return 'screen'
@@ -265,7 +269,9 @@ function targetForAction(action: ActionTag, target: InteractionTarget) {
 export function mapBehaviorState(state: BehaviorState = {}): BehaviorDirective {
   const requestedTarget = resolveInteractionTarget(state)
   const action = actionFromState(state, requestedTarget)
-  const target = targetForAction(action, requestedTarget)
+  const interactionInactive = state.interacting === false || state.interaction === false
+    || (typeof state.interaction === 'object' && state.interaction !== null && state.interaction.active === false)
+  const target = targetForAction(action, requestedTarget, interactionInactive)
   const stationId = stationIdFromState(state)
   const targetInfo: InteractionTargetInfo = {
     kind: target,

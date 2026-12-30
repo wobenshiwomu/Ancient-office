@@ -26,6 +26,61 @@ floor.rotation.x = -Math.PI / 2
 floor.position.y = -0.02
 scene.add(floor)
 
+// A small workstation keeps the behavior demo grounded in the office. The
+// props are simple primitives so they stay lightweight and avoid another
+// asset dependency while still giving the working pose a real target.
+function addOfficeWorkstation() {
+  const group = new T.Group()
+  group.name = 'GeminiWorkstation'
+
+  const wood = new T.MeshStandardMaterial({ color: 0x3c2b52, roughness: .72, metalness: .08 })
+  const woodEdge = new T.MeshStandardMaterial({ color: 0x6e4a83, roughness: .62, metalness: .1 })
+  const dark = new T.MeshStandardMaterial({ color: 0x171a2b, roughness: .42, metalness: .35 })
+  const screen = new T.MeshStandardMaterial({ color: 0x676dff, emissive: 0x272a7d, emissiveIntensity: 1.3, roughness: .3, metalness: .15 })
+  const screenDetail = new T.MeshStandardMaterial({ color: 0xd5d8ff, emissive: 0x777dff, emissiveIntensity: .65, roughness: .4, metalness: .05 })
+  const keycap = new T.MeshStandardMaterial({ color: 0x9097e6, roughness: .58, metalness: .12 })
+
+  const mesh = (geometry: T.BufferGeometry, material: T.Material, position: [number, number, number]) => {
+    const item = new T.Mesh(geometry, material)
+    item.position.set(...position)
+    item.castShadow = true
+    item.receiveShadow = true
+    group.add(item)
+    return item
+  }
+
+  // Desk top, apron and legs. The raised front edge stays readable without
+  // hiding the cat's face or upper torso from the camera.
+  mesh(new T.BoxGeometry(1.45, .08, .56), wood, [0, .32, .28])
+  mesh(new T.BoxGeometry(1.36, .07, .07), woodEdge, [0, .25, .54])
+  for (const x of [-.6, .6]) mesh(new T.BoxGeometry(.08, .32, .08), wood, [x, .16, .28])
+  mesh(new T.BoxGeometry(1.22, .06, .07), wood, [0, .015, .28])
+
+  // Monitor, stand and a softly emissive screen.
+  mesh(new T.BoxGeometry(.46, .29, .05), dark, [.42, .60, .22])
+  mesh(new T.BoxGeometry(.39, .2, .012), screen, [.42, .61, .252])
+  mesh(new T.BoxGeometry(.24, .012, .006), screenDetail, [.34, .66, .26])
+  mesh(new T.BoxGeometry(.17, .012, .006), screenDetail, [.305, .61, .26])
+  mesh(new T.BoxGeometry(.11, .012, .006), screenDetail, [.275, .56, .26])
+  mesh(new T.BoxGeometry(.05, .15, .05), dark, [.42, .43, .22])
+  mesh(new T.BoxGeometry(.22, .03, .12), dark, [.42, .35, .24])
+
+  // Keyboard and mouse are separate silhouettes for the working state.
+  mesh(new T.BoxGeometry(.4, .022, .16), dark, [-.08, .37, .43])
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 7; col++) {
+      mesh(new T.BoxGeometry(.035, .007, .025), keycap, [-.24 + col * .052, .388, .385 + row * .038])
+    }
+  }
+  mesh(new T.SphereGeometry(.045, 16, 10), keycap, [.27, .38, .43])
+  mesh(new T.BoxGeometry(.14, .2, .22), dark, [-.54, .2, .27])
+
+  scene.add(group)
+  return group
+}
+
+addOfficeWorkstation()
+
 const camera = new T.PerspectiveCamera(31, 1, .01, 30)
 camera.position.set(0, 1.05, 3.2)
 camera.lookAt(0, .86, 0)
@@ -34,13 +89,19 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8))
 renderer.shadowMap.enabled = true
 
 const demo = createGeminiCatDemo()
-const geminiModelUrl = 'https://raw.githubusercontent.com/wobenshiwomu/Ancient-office/master/AI-Avatars/VRM/04_Gemini_V2.vrm'
+const localGeminiModelUrl = '/AI-Avatars/VRM/04_Gemini_V2.vrm'
+const hostedGeminiModelUrl = 'https://raw.githubusercontent.com/wobenshiwomu/Ancient-office/master/AI-Avatars/VRM/04_Gemini_V2.vrm'
+const geminiModelUrl = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+  ? localGeminiModelUrl
+  : hostedGeminiModelUrl
 let vrm: any = null
 let root: T.Object3D | null = null
 let auto = false
 let last = performance.now()
 let logicalNow = 0
 let bob = 0
+let poseState: BehaviorState = demo.machine.state
+let poseEnteredAt = 0
 const rest = new Map<string, T.Quaternion>()
 
 const labels: Record<BehaviorState, string> = {
@@ -75,30 +136,123 @@ function rememberBones() {
   }
 }
 
-function pose(state: BehaviorState, t: number) {
+function pose(state: BehaviorState, t: number, elapsedMs: number, dt: number) {
   if (!vrm || !root) return
-  const sway = Math.sin(t * 1.6) * .035
-  root.position.y = Math.sin(t * 1.3) * .008
-  root.rotation.y = state === 'searching' ? Math.sin(t * 1.2) * .12 : state === 'collaborating' ? Math.sin(t * .7) * .08 : 0
+  const elapsed = Math.max(0, elapsedMs) / 1000
+  const blend = T.MathUtils.smoothstep(Math.min(elapsed, .42), 0, .42)
+  const breath = Math.sin(t * 1.55)
+  const walk = Math.sin(t * 7.2)
+  const walkOpposite = Math.sin(t * 7.2 + Math.PI)
+  const scan = Math.sin(elapsed * 1.65) * .82 + Math.sin(elapsed * 3.1 + .8) * .18
+  const errorShake = Math.sin(elapsed * 13) * Math.exp(-elapsed * .7)
+  const celebration = Math.sin(elapsed * 5.2)
+  const targetRootY = state === 'collaborating' ? Math.abs(walk) * .018 : breath * .006
+  const targetRootRotationY = state === 'searching'
+    ? scan * .10
+    : state === 'collaborating' ? Math.sin(t * .7) * .08 : 0
+  const damping = Math.min(1, 1 - Math.exp(-10 * Math.max(dt, 1 / 120)))
+  root.position.y = T.MathUtils.lerp(root.position.y, targetRootY, damping)
+  root.rotation.y = T.MathUtils.lerp(root.rotation.y, targetRootRotationY, damping)
   const rotations: Record<string, T.Euler> = {
     head: new T.Euler(0, 0, 0), neck: new T.Euler(0, 0, 0), spine: new T.Euler(0, 0, 0), chest: new T.Euler(0, 0, 0),
     leftUpperArm: new T.Euler(0, 0, 0), rightUpperArm: new T.Euler(0, 0, 0), leftLowerArm: new T.Euler(0, 0, 0), rightLowerArm: new T.Euler(0, 0, 0),
     leftHand: new T.Euler(0, 0, 0), rightHand: new T.Euler(0, 0, 0),
   }
-  if (state === 'idle') rotations.spine.z = sway
-  if (state === 'thinking') { rotations.head.z = -.12; rotations.leftUpperArm.z = -.35; rotations.leftLowerArm.z = -.35; rotations.leftHand.y = .18 }
-  if (state === 'working') { rotations.spine.x = -.08; rotations.leftUpperArm.z = -.4; rotations.rightUpperArm.z = .4; rotations.leftLowerArm.x = -.35 + Math.sin(t * 8) * .12; rotations.rightLowerArm.x = -.35 + Math.sin(t * 8 + 1.4) * .12 }
-  if (state === 'searching') { rotations.head.y = Math.sin(t * 2.4) * .22; rotations.leftHand.y = -.12; rotations.rightHand.y = .12 }
-  if (state === 'waiting') { rotations.head.x = -.12; rotations.spine.x = -.06 }
-  if (state === 'error') { rotations.head.z = .18; rotations.rightUpperArm.z = .8; rotations.rightLowerArm.z = -.9 }
-  if (state === 'completed') { rotations.leftUpperArm.z = -.9; rotations.rightUpperArm.z = .9; rotations.leftLowerArm.z = -.25; rotations.rightLowerArm.z = .25 }
-  if (state === 'collaborating') { rotations.leftUpperArm.z = -.18; rotations.rightUpperArm.z = .18; rotations.spine.y = sway }
-  if (state === 'break') { rotations.head.x = .12; rotations.spine.x = .12; rotations.leftUpperArm.z = -.12; rotations.rightUpperArm.z = .12 }
+  if (state === 'idle') {
+    // A quiet seated loop with a slow look-around keeps the neutral pose alive.
+    rotations.spine.z = breath * .025
+    rotations.chest.x = Math.sin(t * .78) * .012
+    rotations.head.y = Math.sin(t * .42) * .045
+  }
+  if (state === 'thinking') {
+    const nod = Math.sin(elapsed * 2.2) * .025
+    rotations.head.z = -.12
+    rotations.head.x = -.035 + nod
+    rotations.neck.z = .025
+    rotations.leftUpperArm.z = -.42
+    rotations.leftLowerArm.z = -.40 + Math.sin(t * 1.7) * .035
+    rotations.leftHand.y = .18
+    rotations.rightUpperArm.z = .14
+    rotations.rightLowerArm.x = -.18
+  }
+  if (state === 'working') {
+    const keyTap = Math.sin(t * 9)
+    const keyTapOpposite = Math.sin(t * 9 + 1.4)
+    rotations.spine.x = -.10 + breath * .006
+    rotations.head.x = -.075 + Math.sin(t * 1.2) * .018
+    rotations.leftUpperArm.z = -.42
+    rotations.rightUpperArm.z = .42
+    rotations.leftLowerArm.x = -.35 + keyTap * .12
+    rotations.rightLowerArm.x = -.35 + keyTapOpposite * .12
+    rotations.leftHand.y = Math.max(0, keyTap) * .035
+    rotations.rightHand.y = Math.max(0, keyTapOpposite) * .035
+  }
+  if (state === 'searching') {
+    rotations.head.y = scan * .22
+    rotations.head.x = -.055 + Math.sin(t * 1.1) * .018
+    rotations.spine.y = scan * .045
+    rotations.leftUpperArm.z = -.18
+    rotations.rightUpperArm.z = .25
+    rotations.leftLowerArm.x = -.25
+    rotations.rightLowerArm.x = -.20
+    rotations.leftHand.y = -.12
+    rotations.rightHand.y = .12
+  }
+  if (state === 'waiting') {
+    rotations.head.x = -.10 + Math.sin(t * .35) * .025
+    rotations.head.z = Math.sin(t * .28) * .02
+    rotations.spine.x = -.075
+    rotations.chest.x = breath * .012
+    rotations.leftUpperArm.z = -.12
+    rotations.rightUpperArm.z = .12
+  }
+  if (state === 'error') {
+    rotations.head.z = .16 + errorShake * .13
+    rotations.head.x = .035
+    rotations.spine.x = -.045 + Math.abs(errorShake) * .025
+    rotations.leftUpperArm.z = -.16
+    rotations.rightUpperArm.z = .66
+    rotations.rightLowerArm.z = -.82 + errorShake * .16
+    rotations.rightHand.y = .10
+  }
+  if (state === 'completed') {
+    const wave = .78 + Math.max(0, celebration) * .20
+    rotations.head.y = Math.sin(elapsed * 3.2) * .07
+    rotations.leftUpperArm.z = -wave
+    rotations.rightUpperArm.z = wave
+    rotations.leftLowerArm.z = -.24 + celebration * .08
+    rotations.rightLowerArm.z = .24 - celebration * .08
+    rotations.leftHand.y = .12
+    rotations.rightHand.y = -.12
+  }
+  if (state === 'collaborating') {
+    rotations.leftUpperArm.z = -.18 + walkOpposite * .22
+    rotations.rightUpperArm.z = .18 + walk * .22
+    rotations.leftLowerArm.x = -.12 + walk * .08
+    rotations.rightLowerArm.x = -.12 + walkOpposite * .08
+    rotations.spine.y = Math.sin(t * .7) * .06
+    rotations.head.y = Math.sin(t * .7) * .035
+  }
+  if (state === 'break') {
+    rotations.head.x = .12 + Math.sin(t * .55) * .02
+    rotations.head.z = Math.sin(t * .38) * .025
+    rotations.spine.x = .13
+    rotations.chest.x = breath * .014
+    rotations.leftUpperArm.z = -.14
+    rotations.rightUpperArm.z = .14
+    rotations.leftLowerArm.x = -.10
+    rotations.rightLowerArm.x = -.10
+  }
+  for (const target of Object.values(rotations)) {
+    target.x *= blend
+    target.y *= blend
+    target.z *= blend
+  }
   for (const [name, target] of Object.entries(rotations)) {
     const b = bone(name), base = rest.get(name)
     if (!b || !base) continue
     const q = base.clone().multiply(new T.Quaternion().setFromEuler(target))
-    b.quaternion.slerp(q, .12)
+    b.quaternion.slerp(q, damping)
   }
 }
 
@@ -144,7 +298,12 @@ function frame(now: number) {
   logicalNow += dt * 1000
   if (auto) { demo.update(logicalNow); updateUi() }
   bob += dt
-  pose(demo.machine.state, bob)
+  const state = demo.machine.state
+  if (state !== poseState) {
+    poseState = state
+    poseEnteredAt = bob
+  }
+  pose(state, bob, (bob - poseEnteredAt) * 1000, dt)
   vrm?.update(dt)
   renderer.render(scene, camera)
   requestAnimationFrame(frame)

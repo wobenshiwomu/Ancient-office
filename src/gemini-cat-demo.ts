@@ -53,11 +53,18 @@ function makeNavigation() {
 }
 
 function behaviorInput(state: BehaviorState) {
-  if (state === 'working') return { mode: state, target: 'keyboard', interacting: true }
-  if (state === 'searching') return { mode: state, target: 'screen', interacting: true }
+  // Keep the state machine vocabulary separate from renderer actions. These
+  // hints make the director select a useful clip even when a state itself has
+  // no physical target, such as thinking or waiting.
+  if (state === 'thinking') return { mode: state, action: 'looking-at-screen', target: 'screen', focused: true, interacting: false }
+  if (state === 'working') return { mode: state, action: 'typing', target: 'keyboard', interacting: true }
+  if (state === 'searching') return { mode: state, action: 'looking-at-screen', target: 'screen', interacting: true }
+  // Waiting is a seated pause at the current desk, so it intentionally has no
+  // interaction target. The page supplies the relaxed waiting pose itself.
+  if (state === 'waiting') return { mode: state, action: 'resting', posture: 'rest', interacting: false }
   if (state === 'collaborating') return { mode: state, moving: true, target: 'other-workstation', otherStationId: 2 }
-  if (state === 'break') return { mode: state, target: 'rest-area', interacting: true }
-  return { mode: state }
+  if (state === 'break') return { mode: state, action: 'resting', target: 'rest-area', interacting: true }
+  return { mode: state, action: 'idle' }
 }
 
 export function createGeminiCatDemo(): GeminiCatDemo {
@@ -77,9 +84,16 @@ export function createGeminiCatDemo(): GeminiCatDemo {
   let nowMs = 0
   let position: NavigationPoint = { x: -3.5, z: -1.5 }
   let path: NavigationPath | null = null
+  let lastState: BehaviorState = machine.state
 
   const makeSnapshot = (): GeminiCatDemoSnapshot => {
     const state = machine.state
+    if (state !== lastState) {
+      // A route belongs to one collaboration handoff. Clearing it on the next
+      // state avoids showing a stale path after the character has resumed work.
+      if (state !== 'collaborating') path = null
+      lastState = state
+    }
     const directive = director.update(behaviorInput(state), nowMs)
     if (state === 'collaborating' && !path) {
       path = navigation.pathToWorkstation(GEMINI_CAT_CHARACTER.id, 'partner-desk', { from: position })
