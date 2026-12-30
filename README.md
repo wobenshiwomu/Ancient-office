@@ -144,3 +144,19 @@ python3 tests/offline_acceptance.py 0,4,5,6
 
 - `node scripts/package-src.mjs`（或 `npm run pack:src`）：生成纯源码归档（ZIP，可选 `--targz`），无外层目录，严格排除 `node_modules`、`.git`、`dist`、`.analysis`、`assets-local`、任何模型/压缩模型文件、日志与隐私配置。
 - `node scripts/package-release.mjs`（或 `npm run pack:release`）：生成最终用户发行 ZIP，默认输出 `dist/release/Foldline-Office-Offline.zip`（也可 `--out` 指定）。包含运行所需的全部文件（`office.html` 已内嵌小克）与 `source/` 可重建源码和许可说明，脚本打印大小与 SHA-256。
+
+### 批处理可观察性与动作调试
+
+办公室启动时会对静态家具执行 `batchFurniture`。该函数现在返回可序列化的批处理报告，办公室调试入口 `window.__officeWorker.getState().batchFurniture` 会暴露扫描网格数、跳过原因、分组数、实际合批实例数和未合批小组。报告不会改变点击对象、透明面、隐藏面、骨骼网格或显式 `userData.noBatch` 对象的保护规则。
+
+可单独运行批处理单元测试：
+
+```sh
+npm run test:batch
+```
+
+办公室工位面板现在提供角色下拉选择和动作调试选择。角色下拉包含小克、小折、DeepSeek、GPT、Gemini、GLM、Grok、Qwen、Kimi、MiniMax 和豆包。非内置角色按需读取本地仓库模型，远程页面使用 Ancient-office 的 raw GitHub 地址。
+
+Gemini 猫猫的独立演示页是 `gemini-demo.html`。页面使用真实 Gemini VRM，并配有桌面、显示器、键盘、鼠标和主机，支持空闲、思考、工作、搜索资料、等待、错误、完成、协作和休息状态。启动开发服务器后访问 `/gemini-demo.html` 即可体验。
+
+办公室批量验收可以运行 `npm run test:office:batch`。试衣间批量验收可以运行 `npm run test:studio:batch`。两者都只读模型文件，软件渲染环境下的大模型解析可能较慢，未完成的批量运行会在 `validation/` 中明确记录。

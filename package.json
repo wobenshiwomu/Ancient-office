@@ -11,7 +11,10 @@
     "test:offline": "python3 tests/offline_acceptance.py",
     "test:claude:mesh": "node tests/claude_mesh_regression.mjs",
     "pack:src": "node scripts/package-src.mjs",
-    "pack:release": "node scripts/package-release.mjs"
+    "pack:release": "node scripts/package-release.mjs",
+    "test:batch": "node --experimental-strip-types --test tests/batch.test.mjs",
+    "test:studio:batch": "node tests/studio-vrm-batch.mjs",
+    "test:office:batch": "node tests/office_roles_batch.mjs"
   },
   "devDependencies": {
     "@types/three": "^0.188.0",

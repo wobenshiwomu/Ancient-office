@@ -60,6 +60,9 @@ kbd { display: inline-grid; place-items: center; height: 17px; min-width: 17px; 
 .worker-sub { margin: 0 0 12px; font-size: 12px; color: #d5dfc8; line-height: 1.5; overflow-wrap: anywhere; }
 .worker-section { margin-top: 12px; }
 .worker-section h3 { margin: 0 0 7px; font-size: 12px; font-weight: 600; color: #d8e3af; letter-spacing: .08em; }
+.worker-role-picker { display: block; margin: 9px 0 4px; font-size: 11px; color: #cbd8c2; }
+#worker-role { width: 100%; border: 1px solid #e8eddb45; border-radius: 7px; padding: 8px 9px; background: #28362e; color: #f2f5e6; font: inherit; }
+#worker-role:focus { outline: 2px solid #d8e3af88; outline-offset: 1px; }
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .mini-btn, .seg button { border: 1px solid #e8eddb45; background: #28362e; border-radius: 7px; padding: 8px 10px; font-size: 12px; color: #f2f5e6; }
 .mini-btn:hover, .seg button:hover { background: #3a4d40; }

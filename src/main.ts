@@ -50,7 +50,7 @@ if (software) {
     obj.material = flat.get(mat)!
   })
 }
-batchFurniture(scene)
+const batchReport = batchFurniture(scene)
 
 // ---------------------------------------------------------------------------
 // Workstation 01 (id=0) resident: original sample Xiao Zhe + generic local VRM.
@@ -69,8 +69,32 @@ const workerAnchor: DeskAnchor = {
   armrests: workerStation.armrests,
 }
 
-type WorkerMode = 'sit' | 'type'
-type CharId = 'claude' | 'sample' | 'custom'
+type WorkerMode = 'idle' | 'sit' | 'type' | 'walk' | 'wave' | 'search' | 'wait' | 'error' | 'completed'
+type GenericRoleId = 'deepseek' | 'gpt' | 'gemini' | 'glm' | 'grok' | 'qwen' | 'kimi' | 'minimax' | 'doubao'
+type CharId = 'claude' | 'sample' | GenericRoleId | 'custom'
+type OfficeRoleDefinition = {
+  id: Exclude<CharId, 'custom'>
+  label: string
+  file?: string
+}
+const officeRoleRegistry: readonly OfficeRoleDefinition[] = [
+  { id: 'claude', label: '小克 · Claude' },
+  { id: 'sample', label: '小折 · 原创示范' },
+  { id: 'deepseek', label: 'DeepSeek', file: '01_DeepSeek_V7.vrm' },
+  { id: 'gpt', label: 'GPT', file: '03_GPT_V2.vrm' },
+  { id: 'gemini', label: 'Gemini', file: '04_Gemini_V2.vrm' },
+  { id: 'glm', label: 'GLM', file: '05_GLM_V1.vrm' },
+  { id: 'grok', label: 'Grok', file: '06_Grok_V1.vrm' },
+  { id: 'qwen', label: 'Qwen', file: '07_Qwen_V1.vrm' },
+  { id: 'kimi', label: 'Kimi', file: '08_Kimi_V1.vrm' },
+  { id: 'minimax', label: 'MiniMax', file: '09_MiniMax_V2.vrm' },
+  { id: 'doubao', label: '豆包', file: '10_豆包_V2.vrm' },
+]
+function deskModeFor(action: WorkerMode): 'sit' | 'type' | null {
+  if (action === 'type') return 'type'
+  if (action === 'sit') return 'sit'
+  return null
+}
 type ActiveWorker = {
   kind: 'sample' | 'vrm'
   charId: CharId
@@ -151,9 +175,16 @@ let importTicket = 0
 function updateWorkerPose(dt: number) {
   workerTime += Math.max(0, Math.min(dt, 0.1))
   current.avatar.update(workerTime, workerMode, 'neutral', true, dt)
-  lastStats = current.pose.apply(workerTime, workerMode, workerAnchor)
-  current.skirtFix?.apply(workerMode, lastStats, workerAnchor)
-  current.nedoCloth?.apply(dt, workerMode, lastStats, workerAnchor)
+  const poseMode = deskModeFor(workerMode)
+  if (!poseMode) {
+    // DeskPose is an IK solver for the seated workstation. Skip it for
+    // locomotion and gestures so the avatar motion profile remains visible.
+    lastStats = null
+    return
+  }
+  lastStats = current.pose.apply(workerTime, poseMode, workerAnchor)
+  current.skirtFix?.apply(poseMode, lastStats, workerAnchor)
+  current.nedoCloth?.apply(dt, poseMode, lastStats, workerAnchor)
 }
 
 scene.add(current.avatar.root)
@@ -165,7 +196,9 @@ function updateWorkerUI() {
     ? '内置小克（Claude 拟人） · VRM 1.0 · 场景设计工位'
     : current.charId === 'sample'
       ? '原创示范角色 · 场景设计工位'
-      : current.versionLabel + ' · 本地导入 · 场景设计工位'
+      : current.charId === 'custom'
+        ? current.versionLabel + ' · 本地导入 · 场景设计工位'
+        : current.versionLabel + ' · 办公室 motion profile · 场景设计工位'
   byId('worker-credit').textContent = current.charId === 'claude'
     ? 'CC BY-NC-SA 4.0（非商业·同方式共享） · 角色设计 ZipZipPipe · 3D ApprenTice · VRM 转制 VA 贡献者 · 坐姿与打包形式改编，详见许可证.txt'
     : current.charId === 'sample'
@@ -173,8 +206,12 @@ function updateWorkerUI() {
       : '自定义本地 VRM 版权归模型原作者所有，请遵守其授权条款'
   byId('action-sit').setAttribute('aria-pressed', String(workerMode === 'sit'))
   byId('action-type').setAttribute('aria-pressed', String(workerMode === 'type'))
+  const actionSelect = document.getElementById('worker-action') as HTMLSelectElement | null
+  if (actionSelect) actionSelect.value = workerMode
   byId('worker-claude').setAttribute('aria-pressed', String(current.charId === 'claude'))
   byId('worker-demo').setAttribute('aria-pressed', String(current.charId === 'sample'))
+  const roleSelect = document.getElementById('worker-role') as HTMLSelectElement | null
+  if (roleSelect) roleSelect.value = current.charId === 'custom' ? '' : current.charId
 }
 
 function setWorkerStatus(text: string, isError = false) {
@@ -184,7 +221,6 @@ function setWorkerStatus(text: string, isError = false) {
 }
 
 function setWorkerAction(mode: WorkerMode) {
-  if (mode !== 'sit' && mode !== 'type') return
   workerMode = mode
   updateWorkerUI()
   updateWorkerPose(0)
@@ -339,7 +375,7 @@ function fileLabel(name: string) {
   return base || '本地 VRM'
 }
 
-function buildVrmWorker(av: Avatar, label: string, charId: 'claude' | 'custom', versionLabel?: string): ActiveWorker {
+function buildVrmWorker(av: Avatar, label: string, charId: 'claude' | GenericRoleId | 'custom', versionLabel?: string): ActiveWorker {
   const pose = charId === 'claude'
     ? createDeskPose(createClaudePoseRig({
       root: av.root,
@@ -369,7 +405,7 @@ function activateBuiltIn(next: ActiveWorker, statusText?: string) {
   if (current !== next) {
     const prev = current
     prev.avatar.root.removeFromParent()
-    if (prev.charId === 'custom') disposeTrackedAvatar(prev.avatar)
+    if (prev.kind === 'vrm' && prev.charId !== 'claude') disposeTrackedAvatar(prev.avatar)
     if (next.charId === 'sample') sampleRaw.root.scale.set(1, 1, 1)
     current = next
     scene.add(current.avatar.root)
@@ -378,6 +414,60 @@ function activateBuiltIn(next: ActiveWorker, statusText?: string) {
   updateWorkerUI()
   if (statusText) setWorkerStatus(statusText)
   renderer.shadowMap.needsUpdate = true
+}
+
+function roleDefinition(id: Exclude<CharId, 'custom'>) {
+  return officeRoleRegistry.find(role => role.id === id)
+}
+
+function roleAssetUrl(file: string) {
+  const localHost = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname === '::1'
+  return localHost
+    ? `/AI-Avatars/VRM/${encodeURIComponent(file).replace(/%2F/g, '/')}`
+    : `https://raw.githubusercontent.com/wobenshiwomu/Ancient-office/master/AI-Avatars/VRM/${encodeURIComponent(file).replace(/%2F/g, '/')}`
+}
+
+async function loadOfficeRole(id: GenericRoleId): Promise<ActiveWorker> {
+  const definition = roleDefinition(id)
+  if (!definition?.file) throw new Error(`未配置角色模型：${id}`)
+  const response = await fetch(roleAssetUrl(definition.file))
+  if (!response.ok) throw new Error(`角色模型请求失败（${response.status}）：${definition.label}`)
+  const bytes = await response.arrayBuffer()
+  const avatar = await openVRM(new File([bytes], definition.file, { type: 'model/gltf-binary' }))
+  lifecycle.vrmCreated++
+  customAvatars.add(avatar)
+  let worker: ActiveWorker
+  try {
+    worker = buildVrmWorker(avatar, definition.label, id, `${avatar.version ?? 'VRM'} · ${avatar.motionProfile ?? 'default'}`)
+    avatar.update(workerTime, workerMode, 'neutral', false, 0)
+    const stats = worker.pose.apply(workerTime, deskModeFor(workerMode) ?? 'sit', workerAnchor)
+    if (!Number.isFinite(stats.hipMid.y) || !Number.isFinite(stats.head.y) || stats.hipMid.lengthSq() === 0) throw new Error('pose')
+  } catch (error) {
+    disposeTrackedAvatar(avatar)
+    throw error
+  }
+  return worker
+}
+
+async function switchToOfficeRole(id: GenericRoleId) {
+  const token = ++importTicket
+  const definition = roleDefinition(id)
+  if (!definition) return
+  openWorkerPanel()
+  setWorkerStatus(`正在本机加载 ${definition.label}…`)
+  let worker: ActiveWorker
+  try {
+    worker = await loadOfficeRole(id)
+  } catch (error) {
+    if (token === importTicket) setWorkerStatus(`角色加载失败，已保留当前角色：${error instanceof Error ? error.message : String(error)}`, true)
+    return
+  }
+  if (token !== importTicket) {
+    disposeTrackedAvatar(worker.avatar)
+    return
+  }
+  activateBuiltIn(worker, `已切换到 ${definition.label}（${worker.versionLabel}）。`)
+  focusOnWorker('close')
 }
 
 function base64ToBytes(b64: string): Uint8Array {
@@ -430,8 +520,9 @@ async function loadBuiltInClaude(): Promise<ActiveWorker> {
     }
     try {
       av.update(0, workerMode, 'neutral', false, 0)
-      const st = worker.pose.apply(0, workerMode, workerAnchor)
-      skirtFix.apply(workerMode, st, workerAnchor)
+      const poseMode = deskModeFor(workerMode) ?? 'sit'
+      const st = worker.pose.apply(0, poseMode, workerAnchor)
+      skirtFix.apply(poseMode, st, workerAnchor)
       if (!skirtFix.report.ok || !Number.isFinite(st.hipMid.y) || !Number.isFinite(st.head.y) || st.hipMid.lengthSq() === 0) throw new Error('pose/skirt-fix')
     } catch (err) {
       skirtFix.dispose()
@@ -523,7 +614,7 @@ async function importVRMFile(file: File) {
   try {
     candidate = buildVrmWorker(av, fileLabel(file.name), 'custom')
     av.update(workerTime, workerMode, 'neutral', false, 0)
-    const stats = candidate.pose.apply(workerTime, workerMode, workerAnchor)
+    const stats = candidate.pose.apply(workerTime, deskModeFor(workerMode) ?? 'sit', workerAnchor)
     if (!Number.isFinite(stats.hipMid.y) || !Number.isFinite(stats.head.y) || stats.hipMid.lengthSq() === 0) {
       throw new Error('Non-finite pose')
     }
@@ -555,6 +646,8 @@ byId('close-worker').onclick = () => restoreRoam()
 byId('roam-restore').onclick = () => restoreRoam()
 byId('action-sit').onclick = () => setWorkerAction('sit')
 byId('action-type').onclick = () => setWorkerAction('type')
+const workerActionSelect = document.getElementById('worker-action') as HTMLSelectElement | null
+workerActionSelect?.addEventListener('change', () => setWorkerAction(workerActionSelect.value as WorkerMode))
 byId('view-close').onclick = () => focusOnWorker('close')
 byId('view-front').onclick = () => focusOnWorker('front')
 byId('worker-import').onclick = () => {
@@ -568,6 +661,13 @@ workerFileInput.onchange = () => {
   workerFileInput.value = ''
   if (file) void importVRMFile(file)
 }
+const workerRoleSelect = document.getElementById('worker-role') as HTMLSelectElement | null
+workerRoleSelect?.addEventListener('change', () => {
+  const id = workerRoleSelect.value as Exclude<CharId, 'custom'>
+  if (id === 'sample') switchToSample()
+  else if (id === 'claude') void switchToClaude()
+  else if (officeRoleRegistry.some(role => role.id === id)) void switchToOfficeRole(id as GenericRoleId)
+})
 
 // Default resident of office.html: built-in Xiao Ke seated typing at station 01.
 // Show sample immediately for instant first paint, then swap once VRM is parsed
@@ -965,6 +1065,8 @@ function visibilityCheck() {
     characterKind: current.kind,
     characterId: current.charId,
     characterName: current.label,
+    motionProfile: current.avatar.motionProfile ?? null,
+    availableRoles: officeRoleRegistry.map(role => role.id),
     version: current.versionLabel,
     workstationId: workerStation.id,
     deskPosition: workerStation.position.toArray(),
@@ -1012,6 +1114,7 @@ function visibilityCheck() {
     anchorForward: workerAnchor.forward.toArray(),
     inScene: current.avatar.root.parent === scene,
     inputDiag: { ...inputDiag },
+    batchFurniture: batchReport,
   }),
   visibility: visibilityCheck,
   claudeMeshAudit: () => current.charId === 'claude' && current.skirtFix ? current.skirtFix.audit() : null,
@@ -1048,6 +1151,8 @@ function visibilityCheck() {
     workerStation.group.localToWorld(new T.Vector3(x, y, z)).toArray(),
   focus: (preset: 'close' | 'front' = 'close') => focusOnWorker(preset),
   setAction: (mode: WorkerMode) => setWorkerAction(mode),
+  switchToRole: (id: GenericRoleId) => void switchToOfficeRole(id),
+  roles: () => officeRoleRegistry.map(role => ({ ...role })),
   restoreRoam: () => restoreRoam(),
   switchToSample: () => switchToSample(),
   switchToClaude: () => switchToClaude(),
