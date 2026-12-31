@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#1f2926" />
     <link rel="icon" href="/studio.svg" type="image/svg+xml" />
     <title>折线工作室 · AI Agent 办公室</title>
-    <script type="module" crossorigin src="/assets/index-Bi74gEr6.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-DAw4BQ6I.css">
+    <script type="module" crossorigin src="/assets/index-BZqFoYrJ.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-Dn2OTqol.css">
   </head>
   <body>
     <main id="office" aria-label="折线工作室三维办公室">
@@ -50,6 +50,31 @@
             <button type="button" id="action-sit" data-worker-action="sit" aria-pressed="false">入座待机</button>
             <button type="button" id="action-type" data-worker-action="type" aria-pressed="true">打字</button>
           </div>
+          <div class="worker-role-picker vitality-inline" role="group" aria-label="活力动作快捷操作">
+            <label for="worker-action">动作调试</label>
+            <span class="vitality-btns">
+              <button type="button" class="vitality-btn" id="vit-think" data-vit-action="think" title="让当前角色思考">思考</button>
+              <button type="button" class="vitality-btn" id="vit-raise" data-vit-action="raise" title="举手示意（可挥手）">举手</button>
+              <button type="button" class="vitality-btn" id="vit-stroll" data-vit-action="stroll" title="自动寻路去休息区/窗边活动后走回工位">溜达</button>
+              <button type="button" class="vitality-btn" id="vit-auto" data-vit-action="auto" aria-pressed="false" title="自动在打字、思考、举手和寻路散步之间切换">自动</button>
+            </span>
+          </div>
+          <select id="worker-action" aria-label="动作调试">
+            <option value="idle">idle · 自然待机</option>
+            <option value="sit">sit · 入座待机</option>
+            <option value="type" selected>type · 打字</option>
+            <option value="walk">walk · 行走</option>
+            <option value="wave">wave · 挥手</option>
+            <option value="search">search · 查找</option>
+            <option value="wait">wait · 等待</option>
+            <option value="error">error · 错误</option>
+            <option value="completed">completed · 完成</option>
+            <option value="think">think · 思考（活力动作）</option>
+            <option value="raise">raise · 举手</option>
+            <option value="greet">greet · 举手挥手</option>
+            <option value="cheer">cheer · 举手欢呼</option>
+            <option value="stroll">stroll · 溜达一圈（寻路去休息区/窗边）</option>
+          </select>
         </section>
         <section class="worker-section">
           <h3>角色模型</h3>
@@ -57,6 +82,20 @@
             <button type="button" id="worker-claude" aria-pressed="true" title="切换到小克（内置 CC BY-NC-SA 4.0 模型，非商业使用）">小克</button>
             <button type="button" id="worker-demo" aria-pressed="false" title="切回小折（原创示范角色）">小折</button>
           </div>
+          <label class="worker-role-picker" for="worker-role">办公室角色</label>
+          <select id="worker-role" aria-label="办公室角色">
+            <option value="claude">小克 · Claude</option>
+            <option value="sample">小折 · 原创示范</option>
+            <option value="deepseek">DeepSeek</option>
+            <option value="gpt">GPT</option>
+            <option value="gemini">Gemini</option>
+            <option value="glm">GLM</option>
+            <option value="grok">Grok</option>
+            <option value="qwen">Qwen</option>
+            <option value="kimi">Kimi</option>
+            <option value="minimax">MiniMax</option>
+            <option value="doubao">豆包</option>
+          </select>
           <button type="button" id="worker-import" class="mini-btn wide">导入其他本地 VRM</button>
         </section>
         <section class="worker-section">

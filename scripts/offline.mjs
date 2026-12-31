@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, existsSync as existsSyncLocal } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
@@ -7,9 +7,11 @@ import { gzipSync } from 'node:zlib'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const read = (name) => readFileSync(resolve(root, name), 'utf8')
 const icon = Buffer.from(read('dist/studio.svg')).toString('base64')
+const motionNoticeFile = resolve(root, 'NOTICE-MOTIONS.txt')
+const motionNotice = existsSyncLocal(motionNoticeFile) ? read('NOTICE-MOTIONS.txt') : ''
 const license = ['three', 'lucide', '@pixiv/three-vrm']
   .map((name) => name + '\n' + read('node_modules/' + name + '/LICENSE'))
-  .join('\n')
+  .join('\n') + (motionNotice ? '\n\n' + motionNotice : '')
 mkdirSync(resolve(root, 'dist/portable'), { recursive: true })
 
 const CLAUDE_SHA = process.env.CLAUDE_VRM_SHA256 || '68d45e31d4537fab19872629b2363b9971a7461e77d6a0c432fda4a5ea2a2f0c'

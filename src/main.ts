@@ -6,10 +6,17 @@ import { stations } from './materials'
 import { batchFurniture } from './batch'
 import { createSample } from './studio/sample'
 import { openVRM, disposeAvatar, type Avatar } from './studio/avatars'
-import { createDeskPose, createClaudePoseRig, type BoneRole, type DeskAnchor, type DeskPose, type PoseStats } from './workpose'
+import { createDeskPose, type BoneRole, type DeskAnchor, type DeskPose, type PoseStats } from './workpose'
+import { createClaudeCleanPose } from './claude-pose'
 import { fixBuiltinClaude, createClaudeTextureSampler, type ClaudeFixReport } from './claude-fix'
-import { createClaudeSkirtCorrection, type ClaudeSkirtCorrection } from './claude-skirt'
-import { createNedoClothDriver, type NedoClothDriver } from './nedo-cloth'
+import { repairRoleLimb, type RoleLimbRepairReport } from './role-limb-repair'
+import { repairRoleSkirt, type RoleSkirtRepairReport } from './role-skirt-repair'
+import type { ClaudeSkirtCorrection } from './claude-skirt'
+import type { NedoClothDriver } from './nedo-cloth'
+import { createOfficeNavigation } from './navigation'
+import type { NavigationPoint } from './navigation'
+import { VitalityDirector, type VitalityDestination, type VitalityMode } from './vitality/director'
+import { VitalityAvatarDriver } from './vitality/avatar-driver'
 
 const byId = (name: string) => document.getElementById(name)!
 const canvas = byId('view') as HTMLCanvasElement
@@ -69,7 +76,114 @@ const workerAnchor: DeskAnchor = {
   armrests: workerStation.armrests,
 }
 
-type WorkerMode = 'idle' | 'sit' | 'type' | 'walk' | 'wave' | 'search' | 'wait' | 'error' | 'completed'
+// ---------------------------------------------------------------------------
+// Office vitality: A* navigation + baked humanoid motion templates (offline).
+// Default state stays seated typing (autoVitality off) so initial view & tests
+// are deterministic; users opt in via quick buttons, dropdown or __officeWorker.
+// ---------------------------------------------------------------------------
+const VITALITY_UI_MODES: ReadonlySet<string> = new Set(['think', 'raise', 'greet', 'cheer', 'stroll'])
+
+const floorWalkable = (x: number, z: number): boolean => {
+  if (x < -8.9 || x > 9.0 || z < -8.44 || z > 8.2) return false
+  const radius = .24
+  return !obstacles.some(o => {
+    const dx = x - T.MathUtils.clamp(x, o.minX, o.maxX)
+    const dz = z - T.MathUtils.clamp(z, o.minZ, o.maxZ)
+    return dx * dx + dz * dz < radius * radius
+  })
+}
+const snapFloorPoint = (x: number, z: number): NavigationPoint => {
+  const ok = (px: number, pz: number) => floorWalkable(px, pz)
+    && floorWalkable(px + .08, pz) && floorWalkable(px - .08, pz)
+    && floorWalkable(px, pz + .08) && floorWalkable(px, pz - .08)
+  if (ok(x, z)) return { x, z }
+  for (let r = .1; r <= 3.5; r += .1) {
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2
+      const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r
+      if (ok(px, pz)) return { x: px, z: pz }
+    }
+  }
+  return { x: workerAnchor.seatAnchor.x - workerAnchor.forward.x * .85, z: workerAnchor.seatAnchor.z - workerAnchor.forward.z * .85 }
+}
+const seatFwdH = (() => {
+  const v = new T.Vector3(workerAnchor.forward.x, 0, workerAnchor.forward.z)
+  if (v.lengthSq() < 1e-8) v.set(0, 0, 1)
+  return v.normalize()
+})()
+const vitalityStandPoint = snapFloorPoint(
+  workerAnchor.seatAnchor.x - seatFwdH.x * .85,
+  workerAnchor.seatAnchor.z - seatFwdH.z * .85,
+)
+const makeDestination = (id: string, label: string, x: number, z: number, lookX: number, lookZ: number, activities: VitalityDestination['activities']): VitalityDestination => {
+  const p = snapFloorPoint(x, z)
+  return { id, label, position: p, faceYaw: Math.atan2(lookX - p.x, lookZ - p.z), activities }
+}
+const vitalityDestinations: readonly VitalityDestination[] = [
+  makeDestination('lounge', '休息区', 6.45, 3.75, workerAnchor.seatAnchor.x, workerAnchor.seatAnchor.z, [
+    { clipId: 'stretch', duration: 4.6 },
+    { clipId: 'pump', duration: 3.4 },
+  ]),
+  makeDestination('window', '窗边走廊', -8.2, 2.4, -9.4, 2.4, [
+    { clipId: 'thinkLook', duration: 3.8 },
+    { clipId: 'headTilt', duration: 3.4 },
+  ]),
+  makeDestination('hall', '大厅南侧', 0.5, 6.5, -2.0, 1.0, [
+    { clipId: 'cheer', duration: 2.6 },
+    { clipId: 'raiseHand', duration: 3.6, loopWindow: [1.2, 4.2], waveAmp: .2 },
+  ]),
+]
+const officeNavigation = createOfficeNavigation({
+  bounds: { minX: -8.92, maxX: 9.02, minZ: -8.46, maxZ: 8.22 },
+  cellSize: .25,
+  obstacles: obstacles.map(o => ({ minX: o.minX, maxX: o.maxX, minZ: o.minZ, maxZ: o.maxZ, clearance: .06 })),
+})
+const vitalityDirector = new VitalityDirector({
+  navigation: officeNavigation,
+  seatAnchor: { x: workerAnchor.seatAnchor.x, z: workerAnchor.seatAnchor.z },
+  seatForward: { x: seatFwdH.x, z: seatFwdH.z },
+  standPoint: vitalityStandPoint,
+  destinations: vitalityDestinations,
+  walkSpeed: .85,
+  agentRadius: .24,
+  seed: 20261231,
+  autoVitality: false,
+  isWalkable: floorWalkable,
+})
+const vitalityDriver = new VitalityAvatarDriver()
+let vitalityActive = false
+let lastVitalityStatusText = ''
+
+function resetVitalityToSeat() {
+  vitalityActive = false
+  vitalityDriver.reset()
+  vitalityDirector.resetImmediateToSeat('type')
+  lastVitalityStatusText = ''
+}
+
+function uiModeFromVitality(mode: VitalityMode): WorkerMode {
+  if (mode === 'type' || mode === 'sit') return mode
+  if (mode === 'desk-think') return 'think'
+  if (mode === 'desk-raise') return 'raise'
+  return 'stroll'
+}
+
+function toggleVitalityAuto() {
+  if (current.kind !== 'vrm') {
+    openWorkerPanel()
+    setWorkerStatus('活力寻路动作支持 VRM 角色（小克、各 AI 角色或本地导入 VRM）。')
+    return
+  }
+  const next = !vitalityDirector.getSnapshot().autoVitality
+  vitalityDirector.setAutoVitality(next)
+  vitalityActive = true
+  if (!next) vitalityDirector.returnToDesk('type')
+  openWorkerPanel()
+  setWorkerStatus(next ? '已开启自动生活：会在打字、思考、举手与寻路休息之间自主切换。' : '已关闭自动生活，角色将返回工位打字。')
+  updateWorkerUI()
+}
+
+type WorkerMode = 'idle' | 'sit' | 'type' | 'walk' | 'wave' | 'search' | 'wait' | 'error' | 'completed' | 'think' | 'raise' | 'greet' | 'cheer' | 'stroll'
 type GenericRoleId = 'deepseek' | 'gpt' | 'gemini' | 'glm' | 'grok' | 'qwen' | 'kimi' | 'minimax' | 'doubao'
 type CharId = 'claude' | 'sample' | GenericRoleId | 'custom'
 type OfficeRoleDefinition = {
@@ -102,6 +216,8 @@ type ActiveWorker = {
   pose: DeskPose
   label: string
   versionLabel: string
+  /** Pure skin-weight repairs applied to built-in AI roles (custom VRMs never get these). */
+  roleRepair?: { limb: RoleLimbRepairReport | null; skirt: RoleSkirtRepairReport | null }
   skirtFix?: ClaudeSkirtCorrection
   nedoCloth?: NedoClothDriver
 }
@@ -174,6 +290,30 @@ let importTicket = 0
 
 function updateWorkerPose(dt: number) {
   workerTime += Math.max(0, Math.min(dt, 0.1))
+  if (vitalityActive && current.kind === 'vrm') {
+    const snap = vitalityDirector.step(dt)
+    const res = vitalityDriver.apply({
+      avatar: current.avatar,
+      pose: current.pose,
+      anchor: workerAnchor,
+      snapshot: snap,
+      time: workerTime,
+      dt,
+      physics: true,
+    })
+    lastStats = res.stats
+    if (res.measuredSeatRoot) vitalityDirector.setMeasuredSeatRoot(res.measuredSeatRoot.x, res.measuredSeatRoot.z)
+    const uiMode = uiModeFromVitality(snap.mode)
+    if (uiMode !== workerMode) {
+      workerMode = uiMode
+      updateWorkerUI()
+    }
+    if (snap.statusText !== lastVitalityStatusText) {
+      lastVitalityStatusText = snap.statusText
+      setWorkerStatus(snap.statusText)
+    }
+    return
+  }
   current.avatar.update(workerTime, workerMode, 'neutral', true, dt)
   const poseMode = deskModeFor(workerMode)
   if (!poseMode) {
@@ -208,6 +348,7 @@ function updateWorkerUI() {
   byId('action-type').setAttribute('aria-pressed', String(workerMode === 'type'))
   const actionSelect = document.getElementById('worker-action') as HTMLSelectElement | null
   if (actionSelect) actionSelect.value = workerMode
+  document.getElementById('vit-auto')?.setAttribute('aria-pressed', String(vitalityDirector.getSnapshot().autoVitality))
   byId('worker-claude').setAttribute('aria-pressed', String(current.charId === 'claude'))
   byId('worker-demo').setAttribute('aria-pressed', String(current.charId === 'sample'))
   const roleSelect = document.getElementById('worker-role') as HTMLSelectElement | null
@@ -221,6 +362,38 @@ function setWorkerStatus(text: string, isError = false) {
 }
 
 function setWorkerAction(mode: WorkerMode) {
+  if (VITALITY_UI_MODES.has(mode)) {
+    if (current.kind !== 'vrm') {
+      const fallback: Record<string, WorkerMode> = { think: 'search', raise: 'wave', greet: 'wave', cheer: 'completed', stroll: 'walk' }
+      vitalityActive = false
+      workerMode = fallback[mode] ?? 'type'
+      updateWorkerUI()
+      updateWorkerPose(0)
+      return
+    }
+    vitalityActive = true
+    if (mode === 'think') vitalityDirector.triggerThink()
+    else if (mode === 'raise') vitalityDirector.triggerRaiseHand()
+    else if (mode === 'greet') vitalityDirector.triggerWave()
+    else if (mode === 'cheer') vitalityDirector.triggerCheer()
+    else if (mode === 'stroll') {
+      if (!vitalityDirector.triggerStroll()) {
+        vitalityActive = false
+        vitalityDirector.resetImmediateToSeat('type')
+        setWorkerStatus('当前暂时无法规划散步路线，角色继续留在工位打字。')
+      }
+    }
+    workerMode = mode
+    updateWorkerUI()
+    updateWorkerPose(0)
+    renderer.shadowMap.needsUpdate = true
+    return
+  }
+  // Legacy actions (including 'type' and 'sit') run their original code path untouched.
+  vitalityActive = false
+  vitalityDriver.reset()
+  vitalityDirector.resetImmediateToSeat(mode === 'sit' ? 'sit' : 'type')
+  lastVitalityStatusText = ''
   workerMode = mode
   updateWorkerUI()
   updateWorkerPose(0)
@@ -377,12 +550,12 @@ function fileLabel(name: string) {
 
 function buildVrmWorker(av: Avatar, label: string, charId: 'claude' | GenericRoleId | 'custom', versionLabel?: string): ActiveWorker {
   const pose = charId === 'claude'
-    ? createDeskPose(createClaudePoseRig({
+    ? createClaudeCleanPose({
       root: av.root,
       humanBone: role => av.humanBone ? av.humanBone(role as VRMHumanBoneName) : null,
       rawBone: role => av.rawBone ? av.rawBone(role as VRMHumanBoneName) : null,
       syncBones: av.syncBones,
-    }), { profile: 'claude' })
+    })
     : createDeskPose({
       root: av.root,
       bone: role => av.humanBone ? av.humanBone(role as VRMHumanBoneName) : null,
@@ -410,6 +583,7 @@ function activateBuiltIn(next: ActiveWorker, statusText?: string) {
     current = next
     scene.add(current.avatar.root)
   }
+  resetVitalityToSeat()
   updateWorkerPose(0)
   updateWorkerUI()
   if (statusText) setWorkerStatus(statusText)
@@ -438,10 +612,27 @@ async function loadOfficeRole(id: GenericRoleId): Promise<ActiveWorker> {
   customAvatars.add(avatar)
   let worker: ActiveWorker
   try {
+    // Limb/cuff repair matches bind-space geometry against raw-bone REST positions, so it must
+    // run before the desk pose is applied (fresh openVRM is in the default bind/T-pose).
+    let limbReport: RoleLimbRepairReport | null = null
+    try {
+      limbReport = repairRoleLimb(id, avatar)
+    } catch (error) {
+      console.warn('角色大臂/袖口权重修复失败，保留原始权重：', error)
+    }
     worker = buildVrmWorker(avatar, definition.label, id, `${avatar.version ?? 'VRM'} · ${avatar.motionProfile ?? 'default'}`)
     avatar.update(workerTime, workerMode, 'neutral', false, 0)
     const stats = worker.pose.apply(workerTime, deskModeFor(workerMode) ?? 'sit', workerAnchor)
     if (!Number.isFinite(stats.hipMid.y) || !Number.isFinite(stats.head.y) || stats.hipMid.lengthSq() === 0) throw new Error('pose')
+    // Skirt/lower-body repair classifies vertices in bind space but reports before/after stretch
+    // on the current pose, so it runs after the desk pose (limb repair does not touch this domain).
+    let skirtReport: RoleSkirtRepairReport | null = null
+    try {
+      skirtReport = repairRoleSkirt(id, avatar)
+    } catch (error) {
+      console.warn('角色裙摆/下体权重修复失败，保留原始权重：', error)
+    }
+    worker.roleRepair = { limb: limbReport, skirt: skirtReport }
   } catch (error) {
     disposeTrackedAvatar(avatar)
     throw error
@@ -504,28 +695,12 @@ async function loadBuiltInClaude(): Promise<ActiveWorker> {
       }
     })
     const worker = buildVrmWorker(av, '小克', 'claude', (av.version ?? 'VRM 1.0') + ' · CC BY-NC-SA 4.0')
-    const skirtFix = createClaudeSkirtCorrection(av.root, {
-      rawBone: name => av.rawBone ? av.rawBone(name) : null,
-      sampleColor,
-    })
-    worker.skirtFix = skirtFix
-    if (skirtFix.clothSource) {
-      const nedoCloth = createNedoClothDriver(
-        skirtFix.clothSource,
-        name => av.rawBone ? av.rawBone(name) : null,
-        workerAnchor,
-      )
-      worker.nedoCloth = nedoCloth
-      void nedoCloth.start()
-    }
     try {
       av.update(0, workerMode, 'neutral', false, 0)
       const poseMode = deskModeFor(workerMode) ?? 'sit'
       const st = worker.pose.apply(0, poseMode, workerAnchor)
-      skirtFix.apply(poseMode, st, workerAnchor)
-      if (!skirtFix.report.ok || !Number.isFinite(st.hipMid.y) || !Number.isFinite(st.head.y) || st.hipMid.lengthSq() === 0) throw new Error('pose/skirt-fix')
+      if (!claudeFixReport?.ok || !Number.isFinite(st.hipMid.y) || !Number.isFinite(st.head.y) || st.hipMid.lengthSq() === 0) throw new Error('pose/weight-fix')
     } catch (err) {
-      skirtFix.dispose()
       disposeAvatar(av)
       throw err
     }
@@ -633,6 +808,7 @@ async function importVRMFile(file: File) {
   current = candidate
   av.root.userData.noBatch = true
   scene.add(av.root)
+  resetVitalityToSeat()
   updateWorkerPose(0)
   updateWorkerUI()
   setWorkerStatus('已加载「' + file.name + '」（' + current.versionLabel + '），仅在本机内存使用，不请求外部资源。')
@@ -646,6 +822,13 @@ byId('close-worker').onclick = () => restoreRoam()
 byId('roam-restore').onclick = () => restoreRoam()
 byId('action-sit').onclick = () => setWorkerAction('sit')
 byId('action-type').onclick = () => setWorkerAction('type')
+document.querySelectorAll<HTMLButtonElement>('[data-vit-action]').forEach(btn => {
+  btn.onclick = () => {
+    const action = btn.dataset.vitAction || ''
+    if (action === 'auto') toggleVitalityAuto()
+    else setWorkerAction(action as WorkerMode)
+  }
+})
 const workerActionSelect = document.getElementById('worker-action') as HTMLSelectElement | null
 workerActionSelect?.addEventListener('change', () => setWorkerAction(workerActionSelect.value as WorkerMode))
 byId('view-close').onclick = () => focusOnWorker('close')
@@ -1062,6 +1245,7 @@ function visibilityCheck() {
     builtinClaudeCreated: lifecycle.builtinClaudeCreated,
     focused,
     action: workerMode,
+    vitality: { ...vitalityDirector.getSnapshot(), active: vitalityActive },
     characterKind: current.kind,
     characterId: current.charId,
     characterName: current.label,
@@ -1094,6 +1278,7 @@ function visibilityCheck() {
     faceForward: lastStats?.faceForward.toArray() ?? [],
     facePoint: lastStats?.facePoint.toArray() ?? [],
     claudeHairFix: claudeFixReport,
+    roleRepair: current.roleRepair ?? null,
     skirtFix: current.charId === 'claude' && current.skirtFix ? { ...current.skirtFix.report } : null,
     skirtFixActive: current.charId === 'claude' && !!current.skirtFix?.report.ok,
     nedoCloth: current.charId === 'claude' && current.nedoCloth ? { ...current.nedoCloth.report } : null,
@@ -1117,7 +1302,29 @@ function visibilityCheck() {
     batchFurniture: batchReport,
   }),
   visibility: visibilityCheck,
-  claudeMeshAudit: () => current.charId === 'claude' && current.skirtFix ? current.skirtFix.audit() : null,
+  claudeMeshAudit: () => {
+    if (current.charId !== 'claude') return null
+    const kb = workerAnchor.keyboard
+    let poseDelta = false
+    current.avatar.root.traverse(o => {
+      if (o instanceof T.SkinnedMesh && o.geometry.getAttribute('aClaudePoseDelta')) poseDelta = true
+    })
+    return {
+      ok: !!claudeFixReport?.ok,
+      jawFixVertices: claudeFixReport?.jawFixVertices ?? 0,
+      jawGeometryVertices: claudeFixReport?.jawGeometryVertices ?? 0,
+      jawGeometryLiftMax: claudeFixReport?.jawGeometryLiftMax ?? 0,
+      morphFaceHeadWeightBefore: claudeFixReport?.morphFaceHeadWeightBefore ?? 0,
+      morphFaceHeadWeightAfter: claudeFixReport?.morphFaceHeadWeightAfter ?? 0,
+      poseDeltaAttributePresent: poseDelta,
+      skirtPbdActive: !!current.skirtFix,
+      soleLeftY: lastStats ? lastStats.sole.left.y : NaN,
+      soleRightY: lastStats ? lastStats.sole.right.y : NaN,
+      tipLeftKeyboardCm: lastStats ? Math.hypot(lastStats.tip.left.x - kb.x, lastStats.tip.left.z - kb.z) * 100 : NaN,
+      tipRightKeyboardCm: lastStats ? Math.hypot(lastStats.tip.right.x - kb.x, lastStats.tip.right.z - kb.z) * 100 : NaN,
+      ikErrorMax: lastStats?.ikErrorMax ?? 0,
+    }
+  },
   diagnosticView: (side: 'left' | 'right') => {
     if (!lastStats || (side !== 'left' && side !== 'right')) return false
     const fwd = lastStats.forward.clone().setY(0).normalize()
@@ -1151,6 +1358,12 @@ function visibilityCheck() {
     workerStation.group.localToWorld(new T.Vector3(x, y, z)).toArray(),
   focus: (preset: 'close' | 'front' = 'close') => focusOnWorker(preset),
   setAction: (mode: WorkerMode) => setWorkerAction(mode),
+  vitality: (action: string) => {
+    if (action === 'auto') toggleVitalityAuto()
+    else if (action === 'return') setWorkerAction('type')
+    else if (action === 'wave') setWorkerAction('greet')
+    else if (VITALITY_UI_MODES.has(action)) setWorkerAction(action as WorkerMode)
+  },
   switchToRole: (id: GenericRoleId) => void switchToOfficeRole(id),
   roles: () => officeRoleRegistry.map(role => ({ ...role })),
   restoreRoam: () => restoreRoam(),

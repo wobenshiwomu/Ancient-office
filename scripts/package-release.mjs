@@ -47,6 +47,8 @@ for (const name of ['LICENSE', 'LICENSE.txt', 'LICENSE.md']) {
 }
 
 const noticeClaude = readFileSync(noticeClaudePath, 'utf8').trim()
+const motionNoticesPath = resolve(root, 'NOTICE-MOTIONS.txt')
+const motionNotices = existsSync(motionNoticesPath) ? readFileSync(motionNoticesPath, 'utf8').trim() : ''
 
 const licenseText = [
   '折线工作室 · 离线发行包 许可证与第三方声明',
@@ -70,8 +72,13 @@ const licenseText = [
   '离线页面内联打包 three、lucide、@pixiv/three-vrm 代码，按各自 MIT 许可证保留声明。',
   '',
   ...depParts,
+  motionNotices ? '================================================================' : '',
+  motionNotices ? '第四部分：办公室活力动作素材许可与署名（Apache-2.0 / CC0）' : '',
+  motionNotices ? '================================================================' : '',
+  motionNotices || '',
+  '',
   '================================================================',
-  '第四部分：用户自行导入的其他本地 VRM',
+  '第五部分：用户自行导入的其他本地 VRM',
   '================================================================',
   '除已按上述 CC BY-NC-SA 4.0 内嵌的小克外，发行包不内置其他第三方角色模型。使用者在页面中自行导入的 .vrm 文件仅在本机浏览器内存读取，其授权由模型原作者条款决定，请自行遵守。',
   '',
@@ -102,6 +109,7 @@ const usageText = [
   '  导入自定义 VRM 后仍可点「小折」或「小克」切回内置角色；再点小克按钮即可切回小克。',
   '- 错误保护：导入损坏文件或非 .vrm 文件时仅提示错误并保留当前在岗角色（无论是小克、小折还是当前导入模型）。',
   '- 恢复漫游：点「恢复漫游」（或面板右上角 ×、Esc，或直接按 WASD）退出近看继续走动。',
+  '- 活力动作：点动作面板里的「思考」「举手」「溜达」小按钮（或「动作调试」下拉中的活力选项），可让角色思考、举手打招呼、自动寻路去休息区或窗边活动后返回工位打字。「自动」按钮切换自动生活循环（默认关闭，首屏稳定打字）。',
   '',
   '四、员工试衣间（index.html）',
   '- 默认展示原创角色「小折」，可切换十套配色与配饰；支持导入本地 .vrm（最多十个槽位）、拖拽批量导入。',
