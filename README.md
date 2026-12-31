@@ -184,7 +184,7 @@ python3 tests/offline_acceptance.py 0,4,5,6
 npm run test:batch
 ```
 
-办公室工位面板现在提供角色下拉选择和动作调试选择。角色下拉包含小克、小折、DeepSeek、GPT、Gemini、GLM、Grok、Qwen、Kimi、MiniMax 和豆包。非内置角色按需读取本地仓库模型，远程页面使用 Ancient-office 的 raw GitHub 地址。
+办公室工位面板现在提供角色下拉选择和动作调试选择。角色下拉包含小克、小折、DeepSeek、GPT、Gemini、GLM、Grok、Qwen、Kimi、MiniMax 和豆包。非内置角色按需读取角色模型：优先从页面同源的 `AI-Avatars/VRM/` 读取（本机 dev 服务器、自托管或隧道预览且同源提供该目录时可用），失败时回退到 Ancient-office 的 raw GitHub 地址；离线单文件双击（`file://`）下非小克角色仍走 raw GitHub（需联网）。
 
 Gemini 猫猫的独立演示页是 `gemini-demo.html`。页面使用真实 Gemini VRM，并配有桌面、显示器、键盘、鼠标和主机，支持空闲、思考、工作、搜索资料、等待、错误、完成、协作和休息状态。启动开发服务器后访问 `/gemini-demo.html` 即可体验。
 

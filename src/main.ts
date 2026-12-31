@@ -594,18 +594,40 @@ function roleDefinition(id: Exclude<CharId, 'custom'>) {
   return officeRoleRegistry.find(role => role.id === id)
 }
 
-function roleAssetUrl(file: string) {
-  const localHost = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname === '::1'
-  return localHost
-    ? `/AI-Avatars/VRM/${encodeURIComponent(file).replace(/%2F/g, '/')}`
-    : `https://raw.githubusercontent.com/wobenshiwomu/Ancient-office/master/AI-Avatars/VRM/${encodeURIComponent(file).replace(/%2F/g, '/')}`
+function roleAssetUrls(file: string): string[] {
+  const rel = `AI-Avatars/VRM/${encodeURIComponent(file).replace(/%2F/g, '/')}`
+  const raw = `https://raw.githubusercontent.com/wobenshiwomu/Ancient-office/master/${rel}`
+  const urls: string[] = []
+  // Prefer same-origin assets: self-hosted/tunnel previews and full checkouts serve
+  // AI-Avatars/VRM alongside the page; fall back to raw GitHub when they are absent
+  // (e.g. the standalone offline office.html opened via file://).
+  try {
+    if (location.protocol !== 'about:') urls.push(new URL(rel, location.href).href)
+  } catch {
+    // ignore malformed base URL and rely on the raw fallback
+  }
+  urls.push(raw)
+  return urls
 }
 
 async function loadOfficeRole(id: GenericRoleId): Promise<ActiveWorker> {
   const definition = roleDefinition(id)
   if (!definition?.file) throw new Error(`未配置角色模型：${id}`)
-  const response = await fetch(roleAssetUrl(definition.file))
-  if (!response.ok) throw new Error(`角色模型请求失败（${response.status}）：${definition.label}`)
+  let response: Response | null = null
+  const failures: string[] = []
+  for (const url of roleAssetUrls(definition.file)) {
+    try {
+      const candidate = await fetch(url)
+      if (candidate.ok) {
+        response = candidate
+        break
+      }
+      failures.push(`${candidate.status} ${url}`)
+    } catch (error) {
+      failures.push(`${error instanceof Error ? error.message : String(error)} ${url}`)
+    }
+  }
+  if (!response) throw new Error(`角色模型请求失败（${failures.join('；')}）：${definition.label}`)
   const bytes = await response.arrayBuffer()
   const avatar = await openVRM(new File([bytes], definition.file, { type: 'model/gltf-binary' }))
   lifecycle.vrmCreated++
