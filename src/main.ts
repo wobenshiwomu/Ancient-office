@@ -7,7 +7,7 @@ import { batchFurniture } from './batch'
 import { createSample } from './studio/sample'
 import { openVRM, disposeAvatar, type Avatar } from './studio/avatars'
 import { createDeskPose, type BoneRole, type DeskAnchor, type DeskPose, type PoseStats } from './workpose'
-import { createClaudeCleanPose } from './claude-pose'
+import { createClaudeCleanPose, resetClaudeBakedSkirt } from './claude-pose'
 import { fixBuiltinClaude, createClaudeTextureSampler, type ClaudeFixReport } from './claude-fix'
 import { repairRoleLimb, type RoleLimbRepairReport } from './role-limb-repair'
 import { repairRoleSkirt, type RoleSkirtRepairReport } from './role-skirt-repair'
@@ -319,6 +319,7 @@ function updateWorkerPose(dt: number) {
   if (!poseMode) {
     // DeskPose is an IK solver for the seated workstation. Skip it for
     // locomotion and gestures so the avatar motion profile remains visible.
+    resetClaudeBakedSkirt(current.avatar.root)
     lastStats = null
     return
   }
@@ -695,7 +696,9 @@ async function loadBuiltInClaude(): Promise<ActiveWorker> {
   if (claudeLoadPromise) return claudeLoadPromise
   const task = (async () => {
     if (typeof DecompressionStream === 'undefined') throw new Error('当前浏览器不支持 DecompressionStream，请换新版浏览器')
-    const tag = document.getElementById('claude-vrm-b64')
+    // Prefer the rig-fixed model when the build embedded it; fall back to the original block.
+    const rigTag = document.getElementById('claude-rig-b64')
+    const tag = rigTag && (rigTag.textContent || '').length > 1000 ? rigTag : document.getElementById('claude-vrm-b64')
     const b64 = tag?.textContent || ''
     if (b64.length < 1000) throw new Error('离线页面缺少内置小克压缩数据块')
     const gzBytes = base64ToBytes(b64)
@@ -1260,7 +1263,7 @@ function visibilityCheck() {
 
 ;(window as unknown as Record<string, unknown>).__officeWorker = {
   getState: () => ({
-    ready: true,
+    ready: defaultReady,
     defaultReady,
     defaultError,
     claudeCached: !!claudeWorker,

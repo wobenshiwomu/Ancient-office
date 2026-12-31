@@ -47,3 +47,22 @@
 - 本项目软件代码、构建与测试脚本适用项目自身代码条款；three、lucide、@pixiv/three-vrm 等第三方开源运行库分别适用其 MIT 等代码许可证（全文见发行包《许可证.txt》）。VA 代码部分原许可为 Apache-2.0。
 - 代码许可证不覆盖、不授予本模型资产的权利；模型资产的 CC BY-NC-SA 4.0 也不改变上述任何代码的许可证。
 - 本形象为基于 AI 产品的非官方同人拟人创作，与 Anthropic 等品牌官方无隶属或背书关系；“Claude” 名称与相关商标归其权利人所有。
+
+六、内置修复版小克模型（claude-rig-b64）修改说明（按 CC BY-NC-SA 4.0 注明，相同方式共享）
+- 为改善原模型坐姿下双腿/裙摆穿模与手指姿态，本包在原始 02_Claude_V3.vrm 基础上制作了绑定修复版模型
+  `assets-claude/claude-office.vrm`（54 关节；修改版 SHA-256：8231d0f287edad71bf74d8d67939153b248c5aa6d1c5316a8895c180d11f4469）。
+  该修改版沿用 CC BY-NC-SA 4.0 相同许可；原始字节块 `claude-vrm-b64` 仍按第四节第 1 条原样保留（SHA-256 68d45e31…）供审计与还原。
+- 模型文件本身的修改（仅骨骼与蒙皮权重，不改网格/贴图/表情）：
+  1) 新增 30 根手指人形骨骼（Index/Middle/Ring/Little/Thumb × Proximal/Intermediate/Distal/Metacarpal，共 52 根人形骨映射），
+     使手指可按键盘自然弯曲；
+  2) 新增 2 根非人形裙摆辅助骨 `SkirtLap` / `SkirtHem`（挂在 raw Hips 下），用于坐姿时把长裙前摆托到大腿并沿腿下垂；
+  3) 仅重绑裙摆/下体域（19,477 个顶点：按高度与方位平滑分配至 Hips / SkirtLap / SkirtHem，靴子区平滑过渡到 Leg/Foot）
+     与纯手部指骨域（915 个顶点：采用 finger_rig 的指骨权重）；其余 31,532 个顶点保留原始逐顶点权重不变
+     （发丝、下巴、袖口、上臂等处仍由运行时 `fixBuiltinClaude` 按第四节第 3 条修复）。
+  4) 原 22 根骨骼的层级/静止位置/逆绑定矩阵、T-pose 顶点位置、morph 目标、贴图与材质均与原始文件一致。
+- 运行时坐姿（不写回模型文件）：加载 `claude-rig-b64` 时自动识别手指/裙摆辅助骨并采用烘焙坐姿数据
+  （`src/claude-pose-baked.ts` + `src/claude-pose.ts` 的 `createBakedClaudePose`）：双腿/手臂/手指姿态、鞋底贴地与
+  裙摆辅助骨局部矩阵按烘焙数据复现，并叠加轻微的打字手指/手腕微动；站立或行走时裙摆辅助骨复位为静止垂坠形态。
+  该运行时坐姿同样只作用于办公室内置小克，不影响「导入其他本地 VRM」、原创小折或其他内置角色。
+- 打包形式：`office.html` 同时内嵌原始模型块 `claude-vrm-b64` 与修复版模型块 `claude-rig-b64`（gzip+Base64）；
+  运行时优先加载 `claude-rig-b64`，缺失时回退原始块并使用第四节旧版运行时姿态与权重修复路径。

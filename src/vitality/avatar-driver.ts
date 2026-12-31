@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { VRMHumanBoneName } from '@pixiv/three-vrm'
 import type { Avatar } from '../studio/avatars.ts'
 import type { DeskAnchor, DeskPose, PoseStats } from '../workpose.ts'
+import { resetClaudeBakedSkirt } from '../claude-pose.ts'
 import { CLIP_MAP, SEATED_OVERLAY_ROLES, applyPoseToBones, sampleClipPose } from './motion.ts'
 import type { VitalitySnapshot } from './director.ts'
 
@@ -117,6 +118,7 @@ export class VitalityAvatarDriver {
     // av.update('idle') places root at standingBaseY where soles rest on world y=0 by openVRM's construction
     av.update(0, 'idle', 'neutral', false, 0)
     this.restoreRestPose()
+    resetClaudeBakedSkirt(av.root)
     this.sync(av)
     // Record base root Y that aligns standing rest with floorY: shift by anchor.floorY
     root.position.y += anchor.floorY
@@ -155,6 +157,7 @@ export class VitalityAvatarDriver {
       root.position.set(snapshot.pos.x, baseY, snapshot.pos.z)
       root.rotation.set(0, snapshot.yaw, 0, 'YXZ')
       this.restoreRestPose()
+      resetClaudeBakedSkirt(root)
       const clip = CLIP_MAP[snapshot.standClipId] ?? CLIP_MAP.idle
       sampleClipPose(clip, snapshot.standClipTime, this.standPoseMap, undefined, snapshot.standLoop)
       applyPoseToBones(this.standPoseMap, humanBone, 1)

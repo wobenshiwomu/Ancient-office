@@ -16,6 +16,8 @@ mkdirSync(resolve(root, 'dist/portable'), { recursive: true })
 
 const CLAUDE_SHA = process.env.CLAUDE_VRM_SHA256 || '68d45e31d4537fab19872629b2363b9971a7461e77d6a0c432fda4a5ea2a2f0c'
 const vrmPath = process.env.CLAUDE_VRM_PATH || resolve(root, 'assets-local/claude.vrm')
+const CLAUDE_RIG_SHA = process.env.CLAUDE_RIG_VRM_SHA256 || '8231d0f287edad71bf74d8d67939153b248c5aa6d1c5316a8895c180d11f4469'
+const claudeRigPath = process.env.CLAUDE_RIG_VRM_PATH || resolve(root, 'assets-claude/claude-office.vrm')
 
 // Strip inline script/style bodies with linear indexOf scans (no heavy regex on base64).
 function stripInlineBodies(html) {
@@ -73,6 +75,26 @@ function bundle(input, output, embedClaude) {
     if (anchor < 0) throw new Error('Inline module script tag not found for embedding Claude VRM.')
     offline = offline.slice(0, anchor) + dataTag + offline.slice(anchor)
     console.log(`Embedded Claude VRM gzip+base64: raw=${raw.length} B, gzip=${gz.length} B, base64=${b64.length} B`)
+
+    // Second block: rig-fixed Xiao Ke (finger + skirt helper bones, baked seated pose).
+    // The original block above stays byte-identical for provenance/audit; runtime prefers this one.
+    if (existsSyncLocal(claudeRigPath)) {
+      const rigRaw = readFileSync(claudeRigPath)
+      const rigSha = createHash('sha256').update(rigRaw).digest('hex')
+      if (rigSha !== CLAUDE_RIG_SHA) {
+        throw new Error(`Rig-fixed Claude VRM SHA-256 mismatch at ${claudeRigPath}: expected ${CLAUDE_RIG_SHA}, got ${rigSha}.`)
+      }
+      if (rigRaw.subarray(0, 4).toString('ascii') !== 'glTF') throw new Error('Rig-fixed Claude VRM is not a GLB container.')
+      const rigGz = gzipSync(rigRaw, { level: 9 })
+      const rigB64 = rigGz.toString('base64')
+      const rigTag = `<script type="application/octet-stream" id="claude-rig-b64" data-raw-bytes="${rigRaw.length}">${rigB64}</script>\n`
+      const rigAnchor = offline.indexOf('<script type="module">')
+      if (rigAnchor < 0) throw new Error('Inline module script tag not found for embedding rig-fixed Claude VRM.')
+      offline = offline.slice(0, rigAnchor) + rigTag + offline.slice(rigAnchor)
+      console.log(`Embedded rig-fixed Claude VRM gzip+base64: raw=${rigRaw.length} B, gzip=${rigGz.length} B, base64=${rigB64.length} B`)
+    } else if (!process.env.CLAUDE_RIG_VRM_PATH) {
+      console.warn('assets-claude/claude-office.vrm not found; office.html will use the legacy original Claude block only.')
+    }
   }
 
   const markup = stripInlineBodies(offline)

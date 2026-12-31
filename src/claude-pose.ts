@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { DeskPose, PoseStats, DeskAnchor } from './workpose'
+import { CLAUDE_BAKED_POSE } from './claude-pose-baked.ts'
 
 /**
  * Clean, deterministic normalized-bone seated pose solver for built-in Xiao Ke.
@@ -44,6 +45,151 @@ function solveTwoBonePoints(pA: T.Vector3, pB: T.Vector3, l1: number, l2: number
   return { mid, end }
 }
 
+const SKIRT_REST_RESETTERS = new WeakMap<T.Object3D, () => void>()
+
+/** Restore the baked skirt helper bones to their bind rest hanging pose (standing / walking modes). */
+export function resetClaudeBakedSkirt(root: T.Object3D): boolean {
+  const reset = SKIRT_REST_RESETTERS.get(root)
+  if (!reset) return false
+  reset()
+  return true
+}
+
+function createBakedClaudePose(
+  sources: ClaudeCleanPoseSources,
+  skirtLap: T.Object3D,
+  skirtHem: T.Object3D,
+): DeskPose {
+  const root = sources.root
+  const hb = (r: string) => sources.humanBone(r)
+  const rb = (r: string) => sources.rawBone ? sources.rawBone(r) : sources.humanBone(r)
+  const sync = () => {
+    if (sources.syncBones) sources.syncBones()
+    else root.updateMatrixWorld(true)
+  }
+  const baked = CLAUDE_BAKED_POSE
+  const tmpQ = new T.Quaternion()
+  const tmpV = new T.Vector3()
+
+  const writeSkirtMatrices = (matrices: { lap: number[]; hem: number[] }) => {
+    skirtLap.matrixAutoUpdate = false
+    skirtHem.matrixAutoUpdate = false
+    skirtLap.matrix.fromArray(matrices.lap)
+    skirtHem.matrix.fromArray(matrices.hem)
+    skirtLap.matrixWorldNeedsUpdate = true
+    skirtHem.matrixWorldNeedsUpdate = true
+  }
+  const resetSkirt = () => {
+    writeSkirtMatrices(baked.skirtRestLocalM)
+    root.updateMatrixWorld(true)
+  }
+  SKIRT_REST_RESETTERS.set(root, resetSkirt)
+
+  const apply = (time: number, mode: 'type' | 'sit', anchor: DeskAnchor): PoseStats => {
+    const m: 'type' | 'sit' = mode === 'sit' ? 'sit' : 'type'
+    const t = Number.isFinite(time) ? time : 0
+
+    for (const [role, quat] of Object.entries(baked.humanQ[m])) {
+      const node = hb(role)
+      if (node) node.quaternion.fromArray(quat)
+    }
+
+    if (m === 'type') {
+      // Gentle deterministic typing motion: finger taps + small wrist bob + breath.
+      let fingerIndex = 0
+      for (const side of ['left', 'right'] as const) {
+        for (const finger of ['Index', 'Middle', 'Ring', 'Little'] as const) {
+          const phase = t * 9.2 - fingerIndex * 0.85 - (side === 'left' ? 0 : 1.3)
+          const tap = Math.max(0, Math.sin(phase))
+          if (tap > 1e-4) {
+            for (const [segment, deg] of [['Proximal', 3.2], ['Intermediate', 3.8], ['Distal', 2.0]] as const) {
+              const role = `${side}${finger}${segment}`
+              const node = hb(role)
+              const axis = baked.flexAxisLocal[role]
+              if (node && axis) node.quaternion.multiply(tmpQ.setFromAxisAngle(tmpV.fromArray(axis), T.MathUtils.degToRad(deg * tap)))
+            }
+          }
+          fingerIndex++
+        }
+      }
+      for (const [side, phase] of [['left', 0], ['right', 2.4]] as const) {
+        const node = hb(`${side}LowerArm`)
+        const axis = baked.typingAxes.type[side]
+        if (node && axis) node.quaternion.multiply(tmpQ.setFromAxisAngle(tmpV.fromArray(axis), T.MathUtils.degToRad(0.55) * Math.sin(t * 10.5 + phase)))
+      }
+      const spine = hb('spine')
+      if (spine) spine.quaternion.multiply(tmpQ.setFromAxisAngle(tmpV.set(1, 0, 0), Math.sin(t * 1.8) * 0.004))
+    }
+
+    // Skirt helper bones use exact local affine matrices (non-humanoid; human.update() never touches them).
+    writeSkirtMatrices(baked.skirtLocalM[m])
+
+    const fwd = new T.Vector3(anchor.forward.x, 0, anchor.forward.z)
+    if (fwd.lengthSq() < 1e-8) fwd.set(0, 0, 1)
+    fwd.normalize()
+    root.rotation.set(0, Math.atan2(fwd.x, fwd.z), 0, 'YXZ')
+    const targetHip = anchor.seatAnchor.clone().addScaledVector(fwd, baked.meta.hipRelSeatAnchorFwdM)
+    targetHip.y = anchor.seatTopY + baked.meta.hipAboveSeatM
+    sync()
+    const hipL = hb('leftUpperLeg')!
+    const hipR = hb('rightUpperLeg')!
+    for (let pass = 0; pass < 5; pass++) {
+      const hip = hipL.getWorldPosition(new T.Vector3()).lerp(hipR.getWorldPosition(new T.Vector3()), 0.5)
+      root.position.add(targetHip.clone().sub(hip))
+      sync()
+    }
+
+    // Close the loop on sole contact (world floor) so a tiny root-scale rounding cannot float or sink feet.
+    const footL = rb('leftFoot')
+    const footR = rb('rightFoot')
+    const soleLocalL = new T.Vector3().fromArray(baked.soleLocalRaw.left)
+    const soleLocalR = new T.Vector3().fromArray(baked.soleLocalRaw.right)
+    for (let pass = 0; pass < 2; pass++) {
+      const soleYL = (footL ? soleLocalL.clone().applyMatrix4(footL.matrixWorld) : hb('leftFoot')!.getWorldPosition(new T.Vector3())).y
+      const soleYR = (footR ? soleLocalR.clone().applyMatrix4(footR.matrixWorld) : hb('rightFoot')!.getWorldPosition(new T.Vector3())).y
+      const deltaY = anchor.floorY - (soleYL + soleYR) * 0.5
+      if (Math.abs(deltaY) < 1e-5) break
+      root.position.y += deltaY
+      sync()
+    }
+    root.updateMatrixWorld(true)
+
+    const wpN = (r: string) => {
+      const n = hb(r)
+      return n ? n.getWorldPosition(new T.Vector3()) : new T.Vector3()
+    }
+    const headNode = hb('head')!
+    const headPos = headNode.getWorldPosition(new T.Vector3())
+    const ff = new T.Vector3(0, 0, 1).applyQuaternion(headNode.getWorldQuaternion(new T.Quaternion())).normalize()
+    const facePoint = headPos.clone().addScaledVector(ff, 0.1).add(new T.Vector3(0, 0.02, 0))
+    const rawHandL = rb('leftHand')
+    const rawHandR = rb('rightHand')
+    const tipL = rawHandL ? new T.Vector3().fromArray(baked.tipLocalRaw.left).applyMatrix4(rawHandL.matrixWorld) : wpN('leftHand')
+    const tipR = rawHandR ? new T.Vector3().fromArray(baked.tipLocalRaw.right).applyMatrix4(rawHandR.matrixWorld) : wpN('rightHand')
+    const soleL = footL ? soleLocalL.clone().applyMatrix4(footL.matrixWorld) : wpN('leftFoot').setY(anchor.floorY)
+    const soleR = footR ? soleLocalR.clone().applyMatrix4(footR.matrixWorld) : wpN('rightFoot').setY(anchor.floorY)
+    const expectL = new T.Vector3().fromArray(baked.tipModelBaked[m].left).applyMatrix4(root.matrixWorld)
+    const expectR = new T.Vector3().fromArray(baked.tipModelBaked[m].right).applyMatrix4(root.matrixWorld)
+
+    return {
+      hipMid: hipL.getWorldPosition(new T.Vector3()).lerp(hipR.getWorldPosition(new T.Vector3()), 0.5),
+      head: headPos,
+      wrist: { left: wpN('leftHand'), right: wpN('rightHand') },
+      tip: { left: tipL, right: tipR },
+      knee: { left: wpN('leftLowerLeg'), right: wpN('rightLowerLeg') },
+      sole: { left: soleL, right: soleR },
+      elbow: { left: wpN('leftLowerArm'), right: wpN('rightLowerArm') },
+      forward: fwd.clone(),
+      faceForward: ff,
+      facePoint,
+      ikErrorMax: Math.max(tipL.distanceTo(expectL), tipR.distanceTo(expectR)),
+      leanRad: m === 'type' ? baked.meta.leanRadType : baked.meta.leanRadSit,
+    }
+  }
+
+  return { apply }
+}
+
 export function createClaudeCleanPose(sources: ClaudeCleanPoseSources): DeskPose {
   const root = sources.root
   const hb = (r: string) => sources.humanBone(r)
@@ -52,6 +198,11 @@ export function createClaudeCleanPose(sources: ClaudeCleanPoseSources): DeskPose
     if (sources.syncBones) sources.syncBones()
     else root.updateMatrixWorld(true)
   }
+
+  // Rig-fixed Xiao Ke (extra finger + skirt helper bones) uses the baked seated pose.
+  const skirtLap = root.getObjectByName('SkirtLap')
+  const skirtHem = root.getObjectByName('SkirtHem')
+  if (skirtLap && skirtHem && hb('leftIndexProximal')) return createBakedClaudePose(sources, skirtLap, skirtHem)
 
   // Ensure raw matrices are synced before any measurement, then capture normalized rest local transforms
   root.updateMatrixWorld(true)

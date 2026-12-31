@@ -86,7 +86,7 @@ node --experimental-strip-types --test tests/gemini-cat-demo.test.mjs
 
 ## 源码构建方式（小克模型由使用者在构建前提供）
 
-源码归档和发行包的 `source/` 目录**均不包含小克 `.vrm` 或压缩模型文件**。构建前请把用户提供的原始文件放到固定路径（也可用环境变量 `CLAUDE_VRM_PATH` 指定其他路径）：
+源码归档和发行包的 `source/` 目录**均不包含小克 `.vrm` 或压缩模型文件**（`.vrm` 二进制按扩展名排除）。原始模型仍由使用者按原流程提供；修复版模型 `assets-claude/claude-office.vrm` 随完整仓库提供（详见 `assets-claude/README.md` 与 `NOTICE-CLAUDE.txt` 第六节）。构建前请把用户提供的原始文件放到固定路径（也可用环境变量 `CLAUDE_VRM_PATH` 指定其他路径）：
 
 ```sh
 mkdir -p assets-local
@@ -107,13 +107,14 @@ npm run build:offline
 构建流程说明：
 
 - `npm run build` 运行 `tsc` 与 `scripts/build.mjs`（关闭 modulePreload、合并动态导入）。
-- `scripts/offline.mjs` 读取 `assets-local/claude.vrm`（或 `CLAUDE_VRM_PATH`），先核验 SHA-256 与 GLB 头，再用 `gzipSync(level=9)` 压缩并转 Base64，以 `<script type="application/octet-stream" id="claude-vrm-b64">` 纯文本数据块写入 `dist/portable/office.html`（**仅写入 `office.html`**，写入使用 `indexOf` 线性切片，不做大字符串重型正则匹配）。实测原始 22.69 MB 模型压缩后约 3.54 MiB、gzip+base64 约 4.73 MiB，`office.html` 总大小约 6 MB；试衣间 `dist/portable/index.html` 不内嵌模型，保持原体积。
-- 运行时 `src/main.ts` 读取该数据块，用浏览器原生 `DecompressionStream('gzip')` 在本机内存解压并通过 `openVRM` 解析（GLB 字节长度与魔数双重校验），全程无任何 `fetch` 或网络请求，兼容 `file://` 与 `set_content` 离线测试。
+- `scripts/offline.mjs` 读取 `assets-local/claude.vrm`（或 `CLAUDE_VRM_PATH`），先核验 SHA-256 与 GLB 头，再用 `gzipSync(level=9)` 压缩并转 Base64，以 `<script type="application/octet-stream" id="claude-vrm-b64">` 纯文本数据块写入 `dist/portable/office.html`（**仅写入 `office.html`**，写入使用 `indexOf` 线性切片，不做大字符串重型正则匹配）。实测原始 22.69 MB 模型压缩后约 3.54 MiB、gzip+base64 约 4.73 MiB；试衣间 `dist/portable/index.html` 不内嵌模型，保持原体积。
+- 当仓库内存在 `assets-claude/claude-office.vrm`（绑定修复版小克：新增 30 根手指骨与 SkirtLap/SkirtHem 裙摆辅助骨，仅重绑裙/指域，其余权重保持原始，详见 `NOTICE-CLAUDE.txt` 第六节）时，`offline.mjs` 还会将其核验 SHA-256 后以内嵌块 `<script id="claude-rig-b64">` 写入同一份 `office.html`；运行时优先加载该块，缺失时回退 `claude-vrm-b64` 旧路径。可用 `CLAUDE_RIG_VRM_PATH` / `CLAUDE_RIG_VRM_SHA256` 覆盖路径与哈希；从源码 ZIP 构建且只提供原始模型时仍可正常生成仅含原版块的离线页。
+- 运行时 `src/main.ts` 读取数据块（优先 `claude-rig-b64`，回退 `claude-vrm-b64`），用浏览器原生 `DecompressionStream('gzip')` 在本机内存解压并通过 `openVRM` 解析（GLB 字节长度与魔数双重校验），全程无任何 `fetch` 或网络请求，兼容 `file://` 与 `set_content` 离线测试。加载 `claude-rig-b64` 后仍会运行 `fixBuiltinClaude`（发丝/下巴/袖口权重修复，625 个顶点）并自动切换为烘焙坐姿（`src/claude-pose.ts` 的 `createBakedClaudePose` + `src/claude-pose-baked.ts`）；原始 22 骨模型继续使用旧归一化骨骼坐姿求解器，因此 `tests/claude_mesh_regression.mjs` / `claude_weights_only.test.mjs` 对原始模型的回归保持不变。
 - 若原始文件缺失或 SHA-256 不符，`offline.mjs` 会直接报错退出并打印实际哈希，确保产出的 `office.html` 一定包含正确的小克。
 
 ## NeDO 裙摆碰撞增强（当前版本未启用）
 
-仓库保留 `src/nedo-cloth.ts` 与 `nedo-web-sim` 依赖作为历史实验模块，但当前办公室入口不再为内置小克启动 NeDO 布料 sidecar，也不再执行 CPU/PBD 裙摆修正：小克改为纯蒙皮权重修复 + 干净归一化骨骼坐姿，裙摆按原生蒙皮随腿部动作自然形变，无后蒙皮顶点位移或 PBD 后处理。`src/main.ts` 仅保留对 `NedoClothDriver` 的类型引用（运行时不会加载该模块），发行构建也不包含 NeDO 权重文件。
+仓库保留 `src/nedo-cloth.ts` 与 `nedo-web-sim` 依赖作为历史实验模块，但当前办公室入口不再为内置小克启动 NeDO 布料 sidecar，也不再执行 CPU/PBD 裙摆修正：小克改为纯蒙皮权重修复 + 干净归一化骨骼坐姿（修复版模型通过 `SkirtLap` / `SkirtHem` 辅助骨的局部矩阵把长裙托到大腿，仍为原生蒙皮），无后蒙皮顶点位移或 PBD 后处理。`src/main.ts` 仅保留对 `NedoClothDriver` 的类型引用（运行时不会加载该模块），发行构建也不包含 NeDO 权重文件。
 
 `nedo-web-sim` 代码按 Apache-2.0 使用，其预训练权重受上游研究用途限制；本发行包不包含这些权重，也不在运行时启用该路径。
 
