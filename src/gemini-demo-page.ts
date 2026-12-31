@@ -57,13 +57,13 @@ function addOfficeWorkstation() {
   mesh(new T.BoxGeometry(1.22, .06, .07), wood, [0, .015, .28])
 
   // Monitor, stand and a softly emissive screen.
-  mesh(new T.BoxGeometry(.46, .29, .05), dark, [.42, .60, .22])
-  mesh(new T.BoxGeometry(.39, .2, .012), screen, [.42, .61, .252])
-  mesh(new T.BoxGeometry(.24, .012, .006), screenDetail, [.34, .66, .26])
-  mesh(new T.BoxGeometry(.17, .012, .006), screenDetail, [.305, .61, .26])
-  mesh(new T.BoxGeometry(.11, .012, .006), screenDetail, [.275, .56, .26])
-  mesh(new T.BoxGeometry(.05, .15, .05), dark, [.42, .43, .22])
-  mesh(new T.BoxGeometry(.22, .03, .12), dark, [.42, .35, .24])
+  mesh(new T.BoxGeometry(.46, .29, .05), dark, [.52, .60, .22])
+  mesh(new T.BoxGeometry(.39, .2, .012), screen, [.52, .61, .252])
+  mesh(new T.BoxGeometry(.24, .012, .006), screenDetail, [.44, .66, .26])
+  mesh(new T.BoxGeometry(.17, .012, .006), screenDetail, [.425, .61, .26])
+  mesh(new T.BoxGeometry(.11, .012, .006), screenDetail, [.395, .56, .26])
+  mesh(new T.BoxGeometry(.05, .15, .05), dark, [.52, .43, .22])
+  mesh(new T.BoxGeometry(.22, .03, .12), dark, [.52, .35, .24])
 
   // Keyboard and mouse are separate silhouettes for the working state.
   mesh(new T.BoxGeometry(.4, .022, .16), dark, [-.08, .37, .43])
@@ -75,6 +75,12 @@ function addOfficeWorkstation() {
   mesh(new T.SphereGeometry(.045, 16, 10), keycap, [.27, .38, .43])
   mesh(new T.BoxGeometry(.14, .2, .22), dark, [-.54, .2, .27])
 
+  // Keep the desktop at the cat's waist line. The original value placed the
+  // tabletop through the lower torso because this demo model is standing in
+  // its neutral VRM pose while the state machine drives only the upper body.
+  // Lowering the complete workstation preserves the monitor and keyboard
+  // relationship and leaves the character readable above the desk.
+  group.position.y = -0.16
   scene.add(group)
   return group
 }
@@ -103,6 +109,10 @@ let bob = 0
 let poseState: BehaviorState = demo.machine.state
 let poseEnteredAt = 0
 const rest = new Map<string, T.Quaternion>()
+const aimDirection = new T.Vector3()
+const aimRestAxis = new T.Vector3()
+const aimParentInverse = new T.Quaternion()
+const aimTarget = new T.Quaternion()
 
 const labels: Record<BehaviorState, string> = {
   idle: '空闲', thinking: '思考', working: '工作', searching: '搜索资料', waiting: '等待回复',
@@ -146,7 +156,12 @@ function pose(state: BehaviorState, t: number, elapsedMs: number, dt: number) {
   const scan = Math.sin(elapsed * 1.65) * .82 + Math.sin(elapsed * 3.1 + .8) * .18
   const errorShake = Math.sin(elapsed * 13) * Math.exp(-elapsed * .7)
   const celebration = Math.sin(elapsed * 5.2)
-  const targetRootY = state === 'collaborating' ? Math.abs(walk) * .018 : breath * .006
+  // The workstation states are seated. The source VRM's feet sit below its
+  // origin, so a small lift keeps the hips at the chair/desk line while the
+  // legs fold under the desktop instead of reading as a standing body clipped
+  // by the desk. Collaboration remains the only locomotion state.
+  const seated = state !== 'collaborating'
+  const targetRootY = state === 'collaborating' ? Math.abs(walk) * .018 : .12 + breath * .006
   const targetRootRotationY = state === 'searching'
     ? scan * .10
     : state === 'collaborating' ? Math.sin(t * .7) * .08 : 0
@@ -157,6 +172,17 @@ function pose(state: BehaviorState, t: number, elapsedMs: number, dt: number) {
     head: new T.Euler(0, 0, 0), neck: new T.Euler(0, 0, 0), spine: new T.Euler(0, 0, 0), chest: new T.Euler(0, 0, 0),
     leftUpperArm: new T.Euler(0, 0, 0), rightUpperArm: new T.Euler(0, 0, 0), leftLowerArm: new T.Euler(0, 0, 0), rightLowerArm: new T.Euler(0, 0, 0),
     leftHand: new T.Euler(0, 0, 0), rightHand: new T.Euler(0, 0, 0),
+    leftUpperLeg: new T.Euler(0, 0, 0), rightUpperLeg: new T.Euler(0, 0, 0),
+    leftLowerLeg: new T.Euler(0, 0, 0), rightLowerLeg: new T.Euler(0, 0, 0),
+    leftFoot: new T.Euler(0, 0, 0), rightFoot: new T.Euler(0, 0, 0),
+  }
+  if (seated) {
+    // Match the chair posture used by the office workstation.
+    for (const side of ['left', 'right']) {
+      rotations[`${side}UpperLeg`].x = -1.38
+      rotations[`${side}LowerLeg`].x = 1.38
+      rotations[`${side}Foot`].x = .04
+    }
   }
   if (state === 'idle') {
     // A quiet seated loop with a slow look-around keeps the neutral pose alive.
@@ -169,8 +195,8 @@ function pose(state: BehaviorState, t: number, elapsedMs: number, dt: number) {
     rotations.head.z = -.12
     rotations.head.x = -.035 + nod
     rotations.neck.z = .025
-    rotations.leftUpperArm.z = -.42
-    rotations.leftLowerArm.z = -.40 + Math.sin(t * 1.7) * .035
+    rotations.leftUpperArm.z = -.72
+    rotations.leftLowerArm.z = -.56 + Math.sin(t * 1.7) * .035
     rotations.leftHand.y = .18
     rotations.rightUpperArm.z = .14
     rotations.rightLowerArm.x = -.18
@@ -180,10 +206,10 @@ function pose(state: BehaviorState, t: number, elapsedMs: number, dt: number) {
     const keyTapOpposite = Math.sin(t * 9 + 1.4)
     rotations.spine.x = -.10 + breath * .006
     rotations.head.x = -.075 + Math.sin(t * 1.2) * .018
-    rotations.leftUpperArm.z = -.42
-    rotations.rightUpperArm.z = .42
-    rotations.leftLowerArm.x = -.35 + keyTap * .12
-    rotations.rightLowerArm.x = -.35 + keyTapOpposite * .12
+    rotations.leftUpperArm.z = -.92
+    rotations.rightUpperArm.z = .92
+    rotations.leftLowerArm.x = -.56 + keyTap * .12
+    rotations.rightLowerArm.x = -.56 + keyTapOpposite * .12
     rotations.leftHand.y = Math.max(0, keyTap) * .035
     rotations.rightHand.y = Math.max(0, keyTapOpposite) * .035
   }
@@ -191,10 +217,10 @@ function pose(state: BehaviorState, t: number, elapsedMs: number, dt: number) {
     rotations.head.y = scan * .22
     rotations.head.x = -.055 + Math.sin(t * 1.1) * .018
     rotations.spine.y = scan * .045
-    rotations.leftUpperArm.z = -.18
-    rotations.rightUpperArm.z = .25
-    rotations.leftLowerArm.x = -.25
-    rotations.rightLowerArm.x = -.20
+    rotations.leftUpperArm.z = -.68
+    rotations.rightUpperArm.z = .68
+    rotations.leftLowerArm.x = -.46
+    rotations.rightLowerArm.x = -.46
     rotations.leftHand.y = -.12
     rotations.rightHand.y = .12
   }
@@ -203,15 +229,15 @@ function pose(state: BehaviorState, t: number, elapsedMs: number, dt: number) {
     rotations.head.z = Math.sin(t * .28) * .02
     rotations.spine.x = -.075
     rotations.chest.x = breath * .012
-    rotations.leftUpperArm.z = -.12
-    rotations.rightUpperArm.z = .12
+    rotations.leftUpperArm.z = -.66
+    rotations.rightUpperArm.z = .66
   }
   if (state === 'error') {
     rotations.head.z = .16 + errorShake * .13
     rotations.head.x = .035
     rotations.spine.x = -.045 + Math.abs(errorShake) * .025
-    rotations.leftUpperArm.z = -.16
-    rotations.rightUpperArm.z = .66
+    rotations.leftUpperArm.z = -.64
+    rotations.rightUpperArm.z = .82
     rotations.rightLowerArm.z = -.82 + errorShake * .16
     rotations.rightHand.y = .10
   }
@@ -238,8 +264,8 @@ function pose(state: BehaviorState, t: number, elapsedMs: number, dt: number) {
     rotations.head.z = Math.sin(t * .38) * .025
     rotations.spine.x = .13
     rotations.chest.x = breath * .014
-    rotations.leftUpperArm.z = -.14
-    rotations.rightUpperArm.z = .14
+    rotations.leftUpperArm.z = -.60
+    rotations.rightUpperArm.z = .60
     rotations.leftLowerArm.x = -.10
     rotations.rightLowerArm.x = -.10
   }
@@ -253,6 +279,23 @@ function pose(state: BehaviorState, t: number, elapsedMs: number, dt: number) {
     if (!b || !base) continue
     const q = base.clone().multiply(new T.Quaternion().setFromEuler(target))
     b.quaternion.slerp(q, damping)
+  }
+  // Aim the forearms at the workstation instead of relying on a fixed Euler
+  // offset. The source cat's arms have a non-standard rest roll, so this
+  // normalized target keeps both hands over the keyboard across states.
+  const aimBone = (name: string, sign: number, x: number, y: number, z: number) => {
+    const b = bone(name)
+    if (!b?.parent) return
+    b.parent.getWorldQuaternion(aimParentInverse).invert()
+    aimDirection.set(x, y, z).normalize().applyQuaternion(aimParentInverse)
+    aimTarget.setFromUnitVectors(aimRestAxis.set(sign, 0, 0), aimDirection)
+    b.quaternion.slerp(aimTarget, Math.min(1, damping * blend * 1.35))
+  }
+  if (state === 'working' || state === 'searching' || state === 'waiting') {
+    aimBone('leftUpperArm', 1, .14, -1, .38)
+    aimBone('rightUpperArm', -1, -.14, -1, .38)
+    aimBone('leftLowerArm', 1, -.17, -.11, 1)
+    aimBone('rightLowerArm', -1, .17, -.11, 1)
   }
 }
 
