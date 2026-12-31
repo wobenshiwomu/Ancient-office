@@ -104,3 +104,10 @@ kbd { display: inline-grid; place-items: center; height: 17px; min-width: 17px; 
   #office.is-focused .controls-hint { display: none !important; }
   #office.is-focused .hud-footer { display: none !important; }
 }
+
+.vitality-inline { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 6px 0 3px; height: 17px; font-size: 11px; line-height: 17px; }
+.vitality-inline label { font-size: 11px; line-height: 17px; color: #cbd8c2; white-space: nowrap; }
+.vitality-btns { display: inline-flex; align-items: center; gap: 4px; }
+.worker-panel .vitality-btn, .vitality-btn { border: 1px solid #e8eddb40; background: #28362e; border-radius: 5px; padding: 0 6px; height: 17px; line-height: 16px; font-size: 10.5px; color: #e6efe0; cursor: pointer; font-family: inherit; white-space: nowrap; }
+.worker-panel .vitality-btn:hover, .vitality-btn:hover { background: #3a4d40; }
+.worker-panel .vitality-btn[aria-pressed="true"], .vitality-btn[aria-pressed="true"] { background: #d8e3af; color: #223029; border-color: #d8e3af; font-weight: 600; }

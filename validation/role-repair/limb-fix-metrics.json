@@ -1,0 +1,2452 @@
+{
+  "generatedAt": "2026-12-31T07:20:23.010Z",
+  "module": "src/role-limb-repair.ts",
+  "notes": [
+    "Cuff repair only: stray Hips/Spine weights on forearm/cuff vertices are redistributed onto the forearm arm chain.",
+    "Upper-arm transfer is disabled (upperArmApplied=false): weight-only Spine/Neck->UpperArm creates new >2.5x stretched sleeve edges in gemini/grok; the pure Spine/Neck vertices near the arm are long purple hair cards and are left untouched.",
+    "Qwen right-leg asymmetry is not repaired (qwenLegFixed=false); a clean fix would require rewriting raw boneInverses/bind matrices or POSITION data.",
+    "Only skinIndex/skinWeight were written. POSITION bytes, bind-pose mesh, bones and bind matrices are unchanged."
+  ],
+  "roles": [
+    {
+      "role": "gpt",
+      "file": "03_GPT_V2.vrm",
+      "report": {
+        "ok": true,
+        "roleId": "gpt",
+        "skipped": false,
+        "applied": true,
+        "upperArmApplied": false,
+        "upperArmReason": "not applicable: no upper-arm stray weights verified for this role",
+        "qwenLegFixed": false,
+        "qwenLegReason": "not applicable",
+        "qwenLeg": null,
+        "cuff": {
+          "applied": true,
+          "modifiedVertices": 357,
+          "modifiedMeshes": 1,
+          "removedHipsWeight": 12.782675199721757,
+          "removedSpineWeight": 0.005218525561119821,
+          "before": {
+            "left": {
+              "coreVertices": 425,
+              "coreAvgHips": 0.00605620402514058,
+              "coreMaxHips": 0.15302671492099762,
+              "coreHipsGt003": 29,
+              "bandVertices": 1218,
+              "bandAvgHips": 0.006873456537585907,
+              "bandMaxHips": 0.23077617585659027,
+              "bandAvgSpine": 0.0019000536037306187,
+              "bandStrayGt012": 23
+            },
+            "right": {
+              "coreVertices": 365,
+              "coreAvgHips": 0.006167394618108256,
+              "coreMaxHips": 0.1210937425494194,
+              "coreHipsGt003": 30,
+              "bandVertices": 1306,
+              "bandAvgHips": 0.004668532449618027,
+              "bandMaxHips": 0.1210937425494194,
+              "bandAvgSpine": 0.001647017369186577,
+              "bandStrayGt012": 2
+            }
+          },
+          "after": {
+            "left": {
+              "coreVertices": 427,
+              "coreAvgHips": 0.001143338847610621,
+              "coreMaxHips": 0.0874548852443695,
+              "coreHipsGt003": 5,
+              "bandVertices": 1218,
+              "bandAvgHips": 0.0022508924485152436,
+              "bandMaxHips": 0.16172096133232117,
+              "bandAvgSpine": 0.0019000536037306187,
+              "bandStrayGt012": 10
+            },
+            "right": {
+              "coreVertices": 373,
+              "coreAvgHips": 0.0008181439233249698,
+              "coreMaxHips": 0.0820784866809845,
+              "coreHipsGt003": 5,
+              "bandVertices": 1306,
+              "bandAvgHips": 0.0013481375652937301,
+              "bandMaxHips": 0.09273171424865723,
+              "bandAvgSpine": 0.00164302157104061,
+              "bandStrayGt012": 0
+            }
+          }
+        },
+        "upperArm": {
+          "applied": false,
+          "before": {
+            "left": {
+              "bandVertices": 1440,
+              "bandAvgUpperArm": 0.9591686346464687,
+              "bandAvgSpineNeck": 0,
+              "armClaimedVertices": 1440,
+              "armClaimedAvgSpineNeck": 0,
+              "armClaimedStrayGt012": 0,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            },
+            "right": {
+              "bandVertices": 1527,
+              "bandAvgUpperArm": 0.9578628123157853,
+              "bandAvgSpineNeck": 0,
+              "armClaimedVertices": 1527,
+              "armClaimedAvgSpineNeck": 0,
+              "armClaimedStrayGt012": 0,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            }
+          },
+          "after": {
+            "left": {
+              "bandVertices": 1440,
+              "bandAvgUpperArm": 0.9591686346464687,
+              "bandAvgSpineNeck": 0,
+              "armClaimedVertices": 1440,
+              "armClaimedAvgSpineNeck": 0,
+              "armClaimedStrayGt012": 0,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            },
+            "right": {
+              "bandVertices": 1527,
+              "bandAvgUpperArm": 0.9578628123157853,
+              "bandAvgSpineNeck": 0,
+              "armClaimedVertices": 1527,
+              "armClaimedAvgSpineNeck": 0,
+              "armClaimedStrayGt012": 0,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            }
+          }
+        },
+        "geometryTouched": false,
+        "bonesTouched": false,
+        "bindMatricesTouched": false,
+        "weightsNormalized": true,
+        "notes": [
+          "Only skinIndex/skinWeight attribute values were written; POSITION/NORMAL/UV/morph/boneInverses/bind matrices/bounds are untouched.",
+          "Cuff repair is gated to arm-claimed vertices near the forearm so hair, chin/face, shoulder skin and skirt cloth are not modified."
+        ]
+      },
+      "independent": {
+        "bindPoseMaxDeltaM": 5.1161816216932886e-08,
+        "positionBytesUnchanged": true,
+        "weightsNormalized": {
+          "normalized": true,
+          "badSlots": 0
+        },
+        "idempotent": {
+          "secondModifiedVertices": 0,
+          "secondApplied": false,
+          "weightsBytesUnchanged": true,
+          "positionBytesUnchanged": true
+        },
+        "modifiedVertices": {
+          "count": 357,
+          "maxDistToForearmM": 0.1703,
+          "maxDistToArmM": 0.1703,
+          "minArmWeightAfter": 0.553,
+          "headWeightGt03": 0,
+          "hipsDominatedFarFromArm": 0,
+          "belowHips": 0
+        },
+        "edgesBefore": {
+          "type": {
+            "ab": 17,
+            "explode": 46,
+            "maxR": 36.8,
+            "detail": [
+              {
+                "lb": 0.0074,
+                "lc": 0.0429
+              },
+              {
+                "lb": 0.0079,
+                "lc": 0.0433
+              },
+              {
+                "lb": 0.0124,
+                "lc": 0.0449
+              },
+              {
+                "lb": 0.0127,
+                "lc": 0.0435
+              },
+              {
+                "lb": 0.0056,
+                "lc": 0.0526
+              },
+              {
+                "lb": 0.0065,
+                "lc": 0.082
+              },
+              {
+                "lb": 0.005,
+                "lc": 0.0528
+              },
+              {
+                "lb": 0.0165,
+                "lc": 0.0468
+              }
+            ]
+          },
+          "sit": {
+            "ab": 17,
+            "explode": 43,
+            "maxR": 35.3,
+            "detail": [
+              {
+                "lb": 0.0074,
+                "lc": 0.0419
+              },
+              {
+                "lb": 0.0079,
+                "lc": 0.0408
+              },
+              {
+                "lb": 0.0124,
+                "lc": 0.0431
+              },
+              {
+                "lb": 0.0127,
+                "lc": 0.0424
+              },
+              {
+                "lb": 0.0056,
+                "lc": 0.0495
+              },
+              {
+                "lb": 0.0065,
+                "lc": 0.0777
+              },
+              {
+                "lb": 0.005,
+                "lc": 0.0497
+              },
+              {
+                "lb": 0.0165,
+                "lc": 0.0434
+              }
+            ]
+          },
+          "complete": {
+            "ab": 4,
+            "explode": 17,
+            "maxR": 22.8,
+            "detail": [
+              {
+                "lb": 0.0056,
+                "lc": 0.053
+              },
+              {
+                "lb": 0.0065,
+                "lc": 0.0709
+              },
+              {
+                "lb": 0.005,
+                "lc": 0.0558
+              },
+              {
+                "lb": 0.0061,
+                "lc": 0.0433
+              },
+              {
+                "lb": 0.0061,
+                "lc": 0.0433
+              },
+              {
+                "lb": 0.0072,
+                "lc": 0.0585
+              },
+              {
+                "lb": 0.0036,
+                "lc": 0.0826
+              },
+              {
+                "lb": 0.0064,
+                "lc": 0.0561
+              }
+            ]
+          },
+          "desk": {
+            "ab": 20,
+            "explode": 44,
+            "maxR": 31.4,
+            "detail": [
+              {
+                "lb": 0.0088,
+                "lc": 0.0401
+              },
+              {
+                "lb": 0.0056,
+                "lc": 0.0435
+              },
+              {
+                "lb": 0.0065,
+                "lc": 0.0618
+              },
+              {
+                "lb": 0.005,
+                "lc": 0.0457
+              },
+              {
+                "lb": 0.0061,
+                "lc": 0.0432
+              },
+              {
+                "lb": 0.0137,
+                "lc": 0.0562
+              },
+              {
+                "lb": 0.0061,
+                "lc": 0.0432
+              },
+              {
+                "lb": 0.0072,
+                "lc": 0.0502
+              }
+            ]
+          }
+        },
+        "edgesAfter": {
+          "type": {
+            "ab": 0,
+            "explode": 4,
+            "maxR": 8.3,
+            "detail": [
+              {
+                "lb": 0.0065,
+                "lc": 0.0493
+              },
+              {
+                "lb": 0.005,
+                "lc": 0.0417
+              },
+              {
+                "lb": 0.0089,
+                "lc": 0.0409
+              },
+              {
+                "lb": 0.005,
+                "lc": 0.0417
+              }
+            ]
+          },
+          "sit": {
+            "ab": 0,
+            "explode": 1,
+            "maxR": 7.8,
+            "detail": [
+              {
+                "lb": 0.0065,
+                "lc": 0.0459
+              }
+            ]
+          },
+          "complete": {
+            "ab": 0,
+            "explode": 13,
+            "maxR": 10.8,
+            "detail": [
+              {
+                "lb": 0.0056,
+                "lc": 0.0473
+              },
+              {
+                "lb": 0.0065,
+                "lc": 0.0567
+              },
+              {
+                "lb": 0.005,
+                "lc": 0.0513
+              },
+              {
+                "lb": 0.0061,
+                "lc": 0.0409
+              },
+              {
+                "lb": 0.0061,
+                "lc": 0.0409
+              },
+              {
+                "lb": 0.0072,
+                "lc": 0.0514
+              },
+              {
+                "lb": 0.0064,
+                "lc": 0.0497
+              },
+              {
+                "lb": 0.0071,
+                "lc": 0.0516
+              }
+            ]
+          },
+          "desk": {
+            "ab": 5,
+            "explode": 22,
+            "maxR": 13.9,
+            "detail": [
+              {
+                "lb": 0.005,
+                "lc": 0.0425
+              },
+              {
+                "lb": 0.0061,
+                "lc": 0.0451
+              },
+              {
+                "lb": 0.0137,
+                "lc": 0.0578
+              },
+              {
+                "lb": 0.0061,
+                "lc": 0.0451
+              },
+              {
+                "lb": 0.0072,
+                "lc": 0.0509
+              },
+              {
+                "lb": 0.0036,
+                "lc": 0.0451
+              },
+              {
+                "lb": 0.0064,
+                "lc": 0.0544
+              },
+              {
+                "lb": 0.0071,
+                "lc": 0.0511
+              }
+            ]
+          }
+        },
+        "newlyExploded": {
+          "type": 0,
+          "sit": 0,
+          "desk": 0,
+          "complete": 1
+        },
+        "qwenLeg": null
+      }
+    },
+    {
+      "role": "gemini",
+      "file": "04_Gemini_V2.vrm",
+      "report": {
+        "ok": true,
+        "roleId": "gemini",
+        "skipped": false,
+        "applied": true,
+        "upperArmApplied": false,
+        "upperArmReason": "disabled: weight-only Spine/Neck->UpperArm transfer created new >2.5x stretched sleeve edges in gemini/grok; pure-Spine/Neck arm-region vertices are hair cards that must not be touched",
+        "qwenLegFixed": false,
+        "qwenLegReason": "not applicable",
+        "qwenLeg": null,
+        "cuff": {
+          "applied": true,
+          "modifiedVertices": 4370,
+          "modifiedMeshes": 1,
+          "removedHipsWeight": 244.0283555371939,
+          "removedSpineWeight": 3.0869784489000565,
+          "before": {
+            "left": {
+              "coreVertices": 3097,
+              "coreAvgHips": 0.018586619436250104,
+              "coreMaxHips": 0.2705882489681244,
+              "coreHipsGt003": 636,
+              "bandVertices": 5918,
+              "bandAvgHips": 0.01850642202514557,
+              "bandMaxHips": 0.29019609093666077,
+              "bandAvgSpine": 0.002292654944924325,
+              "bandStrayGt012": 362
+            },
+            "right": {
+              "coreVertices": 3063,
+              "coreAvgHips": 0.016768220525813858,
+              "coreMaxHips": 0.250980406999588,
+              "coreHipsGt003": 576,
+              "bandVertices": 5894,
+              "bandAvgHips": 0.01728436801875529,
+              "bandMaxHips": 0.30859375,
+              "bandAvgSpine": 0.0023872269735291402,
+              "bandStrayGt012": 338
+            }
+          },
+          "after": {
+            "left": {
+              "coreVertices": 3145,
+              "coreAvgHips": 0.0024461270233344665,
+              "coreMaxHips": 0.09149060398340225,
+              "coreHipsGt003": 73,
+              "bandVertices": 5918,
+              "bandAvgHips": 0.0033838824454282043,
+              "bandMaxHips": 0.13952399790287018,
+              "bandAvgSpine": 0.0020202162534179967,
+              "bandStrayGt012": 27
+            },
+            "right": {
+              "coreVertices": 3099,
+              "coreAvgHips": 0.0018730587465887582,
+              "coreMaxHips": 0.07289925217628479,
+              "coreHipsGt003": 57,
+              "bandVertices": 5894,
+              "bandAvgHips": 0.0036058460697918292,
+              "bandMaxHips": 0.15147078037261963,
+              "bandAvgSpine": 0.0021931324056763688,
+              "bandStrayGt012": 58
+            }
+          }
+        },
+        "upperArm": {
+          "applied": false,
+          "before": {
+            "left": {
+              "bandVertices": 1210,
+              "bandAvgUpperArm": 0.5439340704051424,
+              "bandAvgSpineNeck": 0.3376921521873052,
+              "armClaimedVertices": 889,
+              "armClaimedAvgSpineNeck": 0.10408189884649906,
+              "armClaimedStrayGt012": 214,
+              "hairLikeVertices": 291,
+              "hairLikeAvgSpineNeck": 1.0000000149011612
+            },
+            "right": {
+              "bandVertices": 1152,
+              "bandAvgUpperArm": 0.5677992582463453,
+              "bandAvgSpineNeck": 0.3102003035104038,
+              "armClaimedVertices": 893,
+              "armClaimedAvgSpineNeck": 0.11584218212925858,
+              "armClaimedStrayGt012": 252,
+              "hairLikeVertices": 228,
+              "hairLikeAvgSpineNeck": 1.0000000206851645
+            }
+          },
+          "after": {
+            "left": {
+              "bandVertices": 1210,
+              "bandAvgUpperArm": 0.5439340704051424,
+              "bandAvgSpineNeck": 0.3376921521873052,
+              "armClaimedVertices": 889,
+              "armClaimedAvgSpineNeck": 0.10408189884649906,
+              "armClaimedStrayGt012": 214,
+              "hairLikeVertices": 291,
+              "hairLikeAvgSpineNeck": 1.0000000149011612
+            },
+            "right": {
+              "bandVertices": 1152,
+              "bandAvgUpperArm": 0.5677992582463453,
+              "bandAvgSpineNeck": 0.3102003035104038,
+              "armClaimedVertices": 893,
+              "armClaimedAvgSpineNeck": 0.11584218212925858,
+              "armClaimedStrayGt012": 252,
+              "hairLikeVertices": 228,
+              "hairLikeAvgSpineNeck": 1.0000000206851645
+            }
+          }
+        },
+        "geometryTouched": false,
+        "bonesTouched": false,
+        "bindMatricesTouched": false,
+        "weightsNormalized": true,
+        "notes": [
+          "Only skinIndex/skinWeight attribute values were written; POSITION/NORMAL/UV/morph/boneInverses/bind matrices/bounds are untouched.",
+          "Cuff repair is gated to arm-claimed vertices near the forearm so hair, chin/face, shoulder skin and skirt cloth are not modified.",
+          "Upper-arm stray Spine/Neck remains as measured in upperArm.before/after; upperArmApplied=false (see upperArmReason)."
+        ]
+      },
+      "independent": {
+        "bindPoseMaxDeltaM": 5.538448369660218e-08,
+        "positionBytesUnchanged": true,
+        "weightsNormalized": {
+          "normalized": true,
+          "badSlots": 0
+        },
+        "idempotent": {
+          "secondModifiedVertices": 0,
+          "secondApplied": false,
+          "weightsBytesUnchanged": true,
+          "positionBytesUnchanged": true
+        },
+        "modifiedVertices": {
+          "count": 4370,
+          "maxDistToForearmM": 0.1843,
+          "maxDistToArmM": 0.1843,
+          "minArmWeightAfter": 0.436,
+          "headWeightGt03": 0,
+          "hipsDominatedFarFromArm": 8,
+          "belowHips": 0
+        },
+        "edgesBefore": {
+          "type": {
+            "ab": 3,
+            "explode": 0,
+            "maxR": 3,
+            "detail": []
+          },
+          "sit": {
+            "ab": 3,
+            "explode": 0,
+            "maxR": 4.9,
+            "detail": []
+          },
+          "complete": {
+            "ab": 0,
+            "explode": 0,
+            "maxR": 2.6,
+            "detail": []
+          },
+          "desk": {
+            "ab": 3,
+            "explode": 4,
+            "maxR": 5.1,
+            "detail": [
+              {
+                "lb": 0.0158,
+                "lc": 0.0406
+              },
+              {
+                "lb": 0.0139,
+                "lc": 0.04
+              },
+              {
+                "lb": 0.0154,
+                "lc": 0.0413
+              },
+              {
+                "lb": 0.0209,
+                "lc": 0.0528
+              }
+            ]
+          }
+        },
+        "edgesAfter": {
+          "type": {
+            "ab": 0,
+            "explode": 1,
+            "maxR": 4.2,
+            "detail": [
+              {
+                "lb": 0.0184,
+                "lc": 0.0524
+              }
+            ]
+          },
+          "sit": {
+            "ab": 0,
+            "explode": 1,
+            "maxR": 4.9,
+            "detail": [
+              {
+                "lb": 0.0184,
+                "lc": 0.0482
+              }
+            ]
+          },
+          "complete": {
+            "ab": 0,
+            "explode": 0,
+            "maxR": 2.6,
+            "detail": []
+          },
+          "desk": {
+            "ab": 0,
+            "explode": 1,
+            "maxR": 5.1,
+            "detail": [
+              {
+                "lb": 0.0184,
+                "lc": 0.0498
+              }
+            ]
+          }
+        },
+        "newlyExploded": {
+          "type": 1,
+          "sit": 1,
+          "desk": 1,
+          "complete": 0
+        },
+        "qwenLeg": null
+      }
+    },
+    {
+      "role": "glm",
+      "file": "05_GLM_V1.vrm",
+      "report": {
+        "ok": true,
+        "roleId": "glm",
+        "skipped": false,
+        "applied": true,
+        "upperArmApplied": false,
+        "upperArmReason": "not applicable: no upper-arm stray weights verified for this role",
+        "qwenLegFixed": false,
+        "qwenLegReason": "not applicable",
+        "qwenLeg": null,
+        "cuff": {
+          "applied": true,
+          "modifiedVertices": 1470,
+          "modifiedMeshes": 1,
+          "removedHipsWeight": 70.190919264489,
+          "removedSpineWeight": 0.21233217550768363,
+          "before": {
+            "left": {
+              "coreVertices": 1029,
+              "coreAvgHips": 0.02500747944625679,
+              "coreMaxHips": 0.21509318053722382,
+              "coreHipsGt003": 334,
+              "bandVertices": 2880,
+              "bandAvgHips": 0.01388002346809824,
+              "bandMaxHips": 0.28756770491600037,
+              "bandAvgSpine": 0.0023135980447275667,
+              "bandStrayGt012": 99
+            },
+            "right": {
+              "coreVertices": 916,
+              "coreAvgHips": 0.017598738535692434,
+              "coreMaxHips": 0.14020344614982605,
+              "coreHipsGt003": 218,
+              "bandVertices": 2762,
+              "bandAvgHips": 0.01232971139998011,
+              "bandMaxHips": 0.24705882370471954,
+              "bandAvgSpine": 0.006177327307689716,
+              "bandStrayGt012": 144
+            }
+          },
+          "after": {
+            "left": {
+              "coreVertices": 1043,
+              "coreAvgHips": 0.00410758516877333,
+              "coreMaxHips": 0.07732048630714417,
+              "coreHipsGt003": 43,
+              "bandVertices": 2880,
+              "bandAvgHips": 0.003082860753177171,
+              "bandMaxHips": 0.20514832437038422,
+              "bandAvgSpine": 0.0023115283911465667,
+              "bandStrayGt012": 28
+            },
+            "right": {
+              "coreVertices": 947,
+              "coreAvgHips": 0.004603987241740064,
+              "coreMaxHips": 0.07982158660888672,
+              "coreHipsGt003": 34,
+              "bandVertices": 2762,
+              "bandAvgHips": 0.003413567838518713,
+              "bandMaxHips": 0.24644769728183746,
+              "bandAvgSpine": 0.006102609168266059,
+              "bandStrayGt012": 46
+            }
+          }
+        },
+        "upperArm": {
+          "applied": false,
+          "before": {
+            "left": {
+              "bandVertices": 2065,
+              "bandAvgUpperArm": 0.9592789575782296,
+              "bandAvgSpineNeck": 0.004376606200765323,
+              "armClaimedVertices": 2065,
+              "armClaimedAvgSpineNeck": 0.004376606200765323,
+              "armClaimedStrayGt012": 23,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            },
+            "right": {
+              "bandVertices": 2045,
+              "bandAvgUpperArm": 0.9595876386229741,
+              "bandAvgSpineNeck": 0.003586476225141791,
+              "armClaimedVertices": 2045,
+              "armClaimedAvgSpineNeck": 0.003586476225141791,
+              "armClaimedStrayGt012": 30,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            }
+          },
+          "after": {
+            "left": {
+              "bandVertices": 2065,
+              "bandAvgUpperArm": 0.9592789575782296,
+              "bandAvgSpineNeck": 0.004376606200765323,
+              "armClaimedVertices": 2065,
+              "armClaimedAvgSpineNeck": 0.004376606200765323,
+              "armClaimedStrayGt012": 23,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            },
+            "right": {
+              "bandVertices": 2045,
+              "bandAvgUpperArm": 0.9595876386229741,
+              "bandAvgSpineNeck": 0.003586476225141791,
+              "armClaimedVertices": 2045,
+              "armClaimedAvgSpineNeck": 0.003586476225141791,
+              "armClaimedStrayGt012": 30,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            }
+          }
+        },
+        "geometryTouched": false,
+        "bonesTouched": false,
+        "bindMatricesTouched": false,
+        "weightsNormalized": true,
+        "notes": [
+          "Only skinIndex/skinWeight attribute values were written; POSITION/NORMAL/UV/morph/boneInverses/bind matrices/bounds are untouched.",
+          "Cuff repair is gated to arm-claimed vertices near the forearm so hair, chin/face, shoulder skin and skirt cloth are not modified."
+        ]
+      },
+      "independent": {
+        "bindPoseMaxDeltaM": 5.1046484319206465e-08,
+        "positionBytesUnchanged": true,
+        "weightsNormalized": {
+          "normalized": true,
+          "badSlots": 0
+        },
+        "idempotent": {
+          "secondModifiedVertices": 0,
+          "secondApplied": false,
+          "weightsBytesUnchanged": true,
+          "positionBytesUnchanged": true
+        },
+        "modifiedVertices": {
+          "count": 1470,
+          "maxDistToForearmM": 0.1692,
+          "maxDistToArmM": 0.1692,
+          "minArmWeightAfter": 0.522,
+          "headWeightGt03": 0,
+          "hipsDominatedFarFromArm": 0,
+          "belowHips": 0
+        },
+        "edgesBefore": {
+          "type": {
+            "ab": 21,
+            "explode": 98,
+            "maxR": 32.1,
+            "detail": [
+              {
+                "lb": 0.0038,
+                "lc": 0.0484
+              },
+              {
+                "lb": 0.0062,
+                "lc": 0.0472
+              },
+              {
+                "lb": 0.0061,
+                "lc": 0.0699
+              },
+              {
+                "lb": 0.0069,
+                "lc": 0.0727
+              },
+              {
+                "lb": 0.0036,
+                "lc": 0.0523
+              },
+              {
+                "lb": 0.0112,
+                "lc": 0.0482
+              },
+              {
+                "lb": 0.0042,
+                "lc": 0.0564
+              },
+              {
+                "lb": 0.004,
+                "lc": 0.0523
+              }
+            ]
+          },
+          "sit": {
+            "ab": 16,
+            "explode": 92,
+            "maxR": 31.3,
+            "detail": [
+              {
+                "lb": 0.0038,
+                "lc": 0.0461
+              },
+              {
+                "lb": 0.0062,
+                "lc": 0.0471
+              },
+              {
+                "lb": 0.0061,
+                "lc": 0.0677
+              },
+              {
+                "lb": 0.0069,
+                "lc": 0.07
+              },
+              {
+                "lb": 0.0036,
+                "lc": 0.0507
+              },
+              {
+                "lb": 0.0112,
+                "lc": 0.0495
+              },
+              {
+                "lb": 0.0042,
+                "lc": 0.0553
+              },
+              {
+                "lb": 0.004,
+                "lc": 0.0509
+              }
+            ]
+          },
+          "complete": {
+            "ab": 1,
+            "explode": 9,
+            "maxR": 15,
+            "detail": [
+              {
+                "lb": 0.0069,
+                "lc": 0.0423
+              },
+              {
+                "lb": 0.0065,
+                "lc": 0.062
+              },
+              {
+                "lb": 0.0049,
+                "lc": 0.0526
+              },
+              {
+                "lb": 0.0069,
+                "lc": 0.0592
+              },
+              {
+                "lb": 0.0069,
+                "lc": 0.0592
+              },
+              {
+                "lb": 0.0049,
+                "lc": 0.0526
+              },
+              {
+                "lb": 0.015,
+                "lc": 0.0404
+              },
+              {
+                "lb": 0.0068,
+                "lc": 0.0533
+              }
+            ]
+          },
+          "desk": {
+            "ab": 44,
+            "explode": 103,
+            "maxR": 30.2,
+            "detail": [
+              {
+                "lb": 0.0079,
+                "lc": 0.0405
+              },
+              {
+                "lb": 0.016,
+                "lc": 0.0633
+              },
+              {
+                "lb": 0.0176,
+                "lc": 0.0608
+              },
+              {
+                "lb": 0.0147,
+                "lc": 0.0457
+              },
+              {
+                "lb": 0.0197,
+                "lc": 0.0661
+              },
+              {
+                "lb": 0.0032,
+                "lc": 0.0439
+              },
+              {
+                "lb": 0.0038,
+                "lc": 0.0624
+              },
+              {
+                "lb": 0.0117,
+                "lc": 0.0404
+              }
+            ]
+          }
+        },
+        "edgesAfter": {
+          "type": {
+            "ab": 5,
+            "explode": 45,
+            "maxR": 17,
+            "detail": [
+              {
+                "lb": 0.0038,
+                "lc": 0.0477
+              },
+              {
+                "lb": 0.0124,
+                "lc": 0.0552
+              },
+              {
+                "lb": 0.0121,
+                "lc": 0.0566
+              },
+              {
+                "lb": 0.0124,
+                "lc": 0.0552
+              },
+              {
+                "lb": 0.0125,
+                "lc": 0.0606
+              },
+              {
+                "lb": 0.0121,
+                "lc": 0.0566
+              },
+              {
+                "lb": 0.0132,
+                "lc": 0.0586
+              },
+              {
+                "lb": 0.0125,
+                "lc": 0.0606
+              }
+            ]
+          },
+          "sit": {
+            "ab": 1,
+            "explode": 40,
+            "maxR": 16.9,
+            "detail": [
+              {
+                "lb": 0.0038,
+                "lc": 0.0454
+              },
+              {
+                "lb": 0.0124,
+                "lc": 0.0534
+              },
+              {
+                "lb": 0.0121,
+                "lc": 0.0555
+              },
+              {
+                "lb": 0.0124,
+                "lc": 0.0534
+              },
+              {
+                "lb": 0.0125,
+                "lc": 0.0586
+              },
+              {
+                "lb": 0.0121,
+                "lc": 0.0555
+              },
+              {
+                "lb": 0.0132,
+                "lc": 0.0573
+              },
+              {
+                "lb": 0.0125,
+                "lc": 0.0586
+              }
+            ]
+          },
+          "complete": {
+            "ab": 0,
+            "explode": 6,
+            "maxR": 10.8,
+            "detail": [
+              {
+                "lb": 0.0065,
+                "lc": 0.0523
+              },
+              {
+                "lb": 0.0049,
+                "lc": 0.0526
+              },
+              {
+                "lb": 0.0069,
+                "lc": 0.0592
+              },
+              {
+                "lb": 0.0069,
+                "lc": 0.0592
+              },
+              {
+                "lb": 0.0049,
+                "lc": 0.0526
+              },
+              {
+                "lb": 0.015,
+                "lc": 0.0404
+              }
+            ]
+          },
+          "desk": {
+            "ab": 28,
+            "explode": 64,
+            "maxR": 16.6,
+            "detail": [
+              {
+                "lb": 0.0079,
+                "lc": 0.0405
+              },
+              {
+                "lb": 0.016,
+                "lc": 0.0633
+              },
+              {
+                "lb": 0.0176,
+                "lc": 0.0608
+              },
+              {
+                "lb": 0.0147,
+                "lc": 0.0457
+              },
+              {
+                "lb": 0.0197,
+                "lc": 0.0661
+              },
+              {
+                "lb": 0.0032,
+                "lc": 0.0435
+              },
+              {
+                "lb": 0.0038,
+                "lc": 0.0619
+              },
+              {
+                "lb": 0.0117,
+                "lc": 0.0403
+              }
+            ]
+          }
+        },
+        "newlyExploded": {
+          "type": 2,
+          "sit": 0,
+          "desk": 2,
+          "complete": 0
+        },
+        "qwenLeg": null
+      }
+    },
+    {
+      "role": "grok",
+      "file": "06_Grok_V1.vrm",
+      "report": {
+        "ok": true,
+        "roleId": "grok",
+        "skipped": false,
+        "applied": true,
+        "upperArmApplied": false,
+        "upperArmReason": "disabled: weight-only Spine/Neck->UpperArm transfer created new >2.5x stretched sleeve edges in gemini/grok; pure-Spine/Neck arm-region vertices are hair cards that must not be touched",
+        "qwenLegFixed": false,
+        "qwenLegReason": "not applicable",
+        "qwenLeg": null,
+        "cuff": {
+          "applied": true,
+          "modifiedVertices": 877,
+          "modifiedMeshes": 1,
+          "removedHipsWeight": 55.103741234739175,
+          "removedSpineWeight": 10.739240358916629,
+          "before": {
+            "left": {
+              "coreVertices": 515,
+              "coreAvgHips": 0.025864196978328587,
+              "coreMaxHips": 0.3176470696926117,
+              "coreHipsGt003": 117,
+              "bandVertices": 1315,
+              "bandAvgHips": 0.01611896150642758,
+              "bandMaxHips": 0.4627451002597809,
+              "bandAvgSpine": 0.029969073162049394,
+              "bandStrayGt012": 189
+            },
+            "right": {
+              "coreVertices": 570,
+              "coreAvgHips": 0.025382571208307093,
+              "coreMaxHips": 0.37254902720451355,
+              "coreHipsGt003": 115,
+              "bandVertices": 1386,
+              "bandAvgHips": 0.016417645871461856,
+              "bandMaxHips": 0.375,
+              "bandAvgSpine": 0.03126514131273177,
+              "bandStrayGt012": 201
+            }
+          },
+          "after": {
+            "left": {
+              "coreVertices": 519,
+              "coreAvgHips": 0.00660140963829147,
+              "coreMaxHips": 0.11027709394693375,
+              "coreHipsGt003": 47,
+              "bandVertices": 1315,
+              "bandAvgHips": 0.005817477843032921,
+              "bandMaxHips": 0.3065527081489563,
+              "bandAvgSpine": 0.027679704523029182,
+              "bandStrayGt012": 124
+            },
+            "right": {
+              "coreVertices": 577,
+              "coreAvgHips": 0.008460880776611529,
+              "coreMaxHips": 0.23149555921554565,
+              "coreHipsGt003": 50,
+              "bandVertices": 1386,
+              "bandAvgHips": 0.005544587828877149,
+              "bandMaxHips": 0.23149555921554565,
+              "bandAvgSpine": 0.028528158387531418,
+              "bandStrayGt012": 136
+            }
+          }
+        },
+        "upperArm": {
+          "applied": false,
+          "before": {
+            "left": {
+              "bandVertices": 351,
+              "bandAvgUpperArm": 0.5254265582799232,
+              "bandAvgSpineNeck": 0.38279223797227285,
+              "armClaimedVertices": 250,
+              "armClaimedAvgSpineNeck": 0.1390873511824757,
+              "armClaimedStrayGt012": 89,
+              "hairLikeVertices": 93,
+              "hairLikeAvgSpineNeck": 1.0000000227523107
+            },
+            "right": {
+              "bandVertices": 357,
+              "bandAvgUpperArm": 0.5262503415262666,
+              "bandAvgSpineNeck": 0.38900294821417214,
+              "armClaimedVertices": 255,
+              "armClaimedAvgSpineNeck": 0.14601343245994228,
+              "armClaimedStrayGt012": 89,
+              "hairLikeVertices": 100,
+              "hairLikeAvgSpineNeck": 1.0000000223517418
+            }
+          },
+          "after": {
+            "left": {
+              "bandVertices": 351,
+              "bandAvgUpperArm": 0.5254265582799232,
+              "bandAvgSpineNeck": 0.38279223797227285,
+              "armClaimedVertices": 250,
+              "armClaimedAvgSpineNeck": 0.1390873511824757,
+              "armClaimedStrayGt012": 89,
+              "hairLikeVertices": 93,
+              "hairLikeAvgSpineNeck": 1.0000000227523107
+            },
+            "right": {
+              "bandVertices": 357,
+              "bandAvgUpperArm": 0.5262503415262666,
+              "bandAvgSpineNeck": 0.38900294821417214,
+              "armClaimedVertices": 255,
+              "armClaimedAvgSpineNeck": 0.14601343245994228,
+              "armClaimedStrayGt012": 89,
+              "hairLikeVertices": 100,
+              "hairLikeAvgSpineNeck": 1.0000000223517418
+            }
+          }
+        },
+        "geometryTouched": false,
+        "bonesTouched": false,
+        "bindMatricesTouched": false,
+        "weightsNormalized": true,
+        "notes": [
+          "Only skinIndex/skinWeight attribute values were written; POSITION/NORMAL/UV/morph/boneInverses/bind matrices/bounds are untouched.",
+          "Cuff repair is gated to arm-claimed vertices near the forearm so hair, chin/face, shoulder skin and skirt cloth are not modified.",
+          "Upper-arm stray Spine/Neck remains as measured in upperArm.before/after; upperArmApplied=false (see upperArmReason)."
+        ]
+      },
+      "independent": {
+        "bindPoseMaxDeltaM": 4.547890709866597e-08,
+        "positionBytesUnchanged": true,
+        "weightsNormalized": {
+          "normalized": true,
+          "badSlots": 0
+        },
+        "idempotent": {
+          "secondModifiedVertices": 0,
+          "secondApplied": false,
+          "weightsBytesUnchanged": true,
+          "positionBytesUnchanged": true
+        },
+        "modifiedVertices": {
+          "count": 877,
+          "maxDistToForearmM": 0.1851,
+          "maxDistToArmM": 0.1851,
+          "minArmWeightAfter": 0,
+          "headWeightGt03": 0,
+          "hipsDominatedFarFromArm": 27,
+          "belowHips": 0
+        },
+        "edgesBefore": {
+          "type": {
+            "ab": 6,
+            "explode": 15,
+            "maxR": 6.9,
+            "detail": [
+              {
+                "lb": 0.0168,
+                "lc": 0.0459
+              },
+              {
+                "lb": 0.0168,
+                "lc": 0.0459
+              },
+              {
+                "lb": 0.0353,
+                "lc": 0.0979
+              },
+              {
+                "lb": 0.0204,
+                "lc": 0.0586
+              },
+              {
+                "lb": 0.0086,
+                "lc": 0.0434
+              },
+              {
+                "lb": 0.0131,
+                "lc": 0.0412
+              },
+              {
+                "lb": 0.0141,
+                "lc": 0.0409
+              },
+              {
+                "lb": 0.0141,
+                "lc": 0.0409
+              }
+            ]
+          },
+          "sit": {
+            "ab": 3,
+            "explode": 12,
+            "maxR": 7,
+            "detail": [
+              {
+                "lb": 0.0168,
+                "lc": 0.0451
+              },
+              {
+                "lb": 0.0168,
+                "lc": 0.0451
+              },
+              {
+                "lb": 0.0353,
+                "lc": 0.096
+              },
+              {
+                "lb": 0.0204,
+                "lc": 0.0573
+              },
+              {
+                "lb": 0.0086,
+                "lc": 0.0432
+              },
+              {
+                "lb": 0.0201,
+                "lc": 0.0638
+              },
+              {
+                "lb": 0.0262,
+                "lc": 0.0886
+              },
+              {
+                "lb": 0.0179,
+                "lc": 0.0533
+              }
+            ]
+          },
+          "complete": {
+            "ab": 0,
+            "explode": 0,
+            "maxR": 2.8,
+            "detail": []
+          },
+          "desk": {
+            "ab": 5,
+            "explode": 8,
+            "maxR": 5.5,
+            "detail": [
+              {
+                "lb": 0.0168,
+                "lc": 0.0448
+              },
+              {
+                "lb": 0.0168,
+                "lc": 0.0448
+              },
+              {
+                "lb": 0.0187,
+                "lc": 0.0582
+              },
+              {
+                "lb": 0.0272,
+                "lc": 0.0712
+              },
+              {
+                "lb": 0.0119,
+                "lc": 0.0434
+              },
+              {
+                "lb": 0.0192,
+                "lc": 0.0554
+              },
+              {
+                "lb": 0.0081,
+                "lc": 0.0446
+              },
+              {
+                "lb": 0.0101,
+                "lc": 0.0457
+              }
+            ]
+          }
+        },
+        "edgesAfter": {
+          "type": {
+            "ab": 4,
+            "explode": 10,
+            "maxR": 6.8,
+            "detail": [
+              {
+                "lb": 0.0154,
+                "lc": 0.0436
+              },
+              {
+                "lb": 0.0154,
+                "lc": 0.0436
+              },
+              {
+                "lb": 0.0086,
+                "lc": 0.0434
+              },
+              {
+                "lb": 0.0131,
+                "lc": 0.0412
+              },
+              {
+                "lb": 0.0141,
+                "lc": 0.0409
+              },
+              {
+                "lb": 0.0141,
+                "lc": 0.0409
+              },
+              {
+                "lb": 0.0179,
+                "lc": 0.0563
+              },
+              {
+                "lb": 0.0199,
+                "lc": 0.0507
+              }
+            ]
+          },
+          "sit": {
+            "ab": 1,
+            "explode": 6,
+            "maxR": 6.9,
+            "detail": [
+              {
+                "lb": 0.0154,
+                "lc": 0.041
+              },
+              {
+                "lb": 0.0154,
+                "lc": 0.041
+              },
+              {
+                "lb": 0.0086,
+                "lc": 0.0432
+              },
+              {
+                "lb": 0.0179,
+                "lc": 0.0533
+              },
+              {
+                "lb": 0.0199,
+                "lc": 0.0511
+              },
+              {
+                "lb": 0.0154,
+                "lc": 0.0416
+              }
+            ]
+          },
+          "complete": {
+            "ab": 0,
+            "explode": 0,
+            "maxR": 2.8,
+            "detail": []
+          },
+          "desk": {
+            "ab": 1,
+            "explode": 4,
+            "maxR": 5.5,
+            "detail": [
+              {
+                "lb": 0.0187,
+                "lc": 0.0582
+              },
+              {
+                "lb": 0.0119,
+                "lc": 0.0434
+              },
+              {
+                "lb": 0.0192,
+                "lc": 0.0554
+              },
+              {
+                "lb": 0.0101,
+                "lc": 0.0457
+              }
+            ]
+          }
+        },
+        "newlyExploded": {
+          "type": 3,
+          "sit": 2,
+          "desk": 0,
+          "complete": 0
+        },
+        "qwenLeg": null
+      }
+    },
+    {
+      "role": "qwen",
+      "file": "07_Qwen_V1.vrm",
+      "report": {
+        "ok": true,
+        "roleId": "qwen",
+        "skipped": false,
+        "applied": true,
+        "upperArmApplied": false,
+        "upperArmReason": "not applicable: no upper-arm stray weights verified for this role",
+        "qwenLegFixed": false,
+        "qwenLegReason": "skipped: right-leg rest pivots differ from left (thigh 47.79cm vs 59.11cm, hip Z offset -26.4cm); preserving the static bind-pose mesh requires rewriting raw skeleton.boneInverses/bind matrices (forbidden) or POSITION data (forbidden), and the normalized humanoid rig only copies rotations, so a clean pure-bone fix is not available",
+        "qwenLeg": {
+          "leftThighM": 0.47793861306497487,
+          "rightThighM": 0.5911330843227114,
+          "leftShinM": 0.4093487828967881,
+          "rightShinM": 0.43451095303294524,
+          "hipZDiffM": -0.2640041872621704,
+          "kneeZDiffM": 0.14133641408093375,
+          "ankleZDiffM": 7.31345607394851e-05,
+          "symmetric": false
+        },
+        "cuff": {
+          "applied": true,
+          "modifiedVertices": 339,
+          "modifiedMeshes": 1,
+          "removedHipsWeight": 8.03864289170384,
+          "removedSpineWeight": 0.10641293940605683,
+          "before": {
+            "left": {
+              "coreVertices": 292,
+              "coreAvgHips": 0.009050711601883275,
+              "coreMaxHips": 0.125490203499794,
+              "coreHipsGt003": 31,
+              "bandVertices": 1685,
+              "bandAvgHips": 0.0026999156272663385,
+              "bandMaxHips": 0.1725490242242813,
+              "bandAvgSpine": 0.004900585638928484,
+              "bandStrayGt012": 17
+            },
+            "right": {
+              "coreVertices": 229,
+              "coreAvgHips": 0.008842009542648188,
+              "coreMaxHips": 0.12598425149917603,
+              "coreHipsGt003": 20,
+              "bandVertices": 1574,
+              "bandAvgHips": 0.0025164861465168803,
+              "bandMaxHips": 0.16796875,
+              "bandAvgSpine": 0.011582912097352509,
+              "bandStrayGt012": 56
+            }
+          },
+          "after": {
+            "left": {
+              "coreVertices": 295,
+              "coreAvgHips": 0.004627320405107655,
+              "coreMaxHips": 0.07873687148094177,
+              "coreHipsGt003": 15,
+              "bandVertices": 1685,
+              "bandAvgHips": 0.0014628540953028483,
+              "bandMaxHips": 0.08684166520833969,
+              "bandAvgSpine": 0.004837479999493421,
+              "bandStrayGt012": 7
+            },
+            "right": {
+              "coreVertices": 229,
+              "coreAvgHips": 0.003436543248740216,
+              "coreMaxHips": 0.06686623394489288,
+              "coreHipsGt003": 11,
+              "bandVertices": 1574,
+              "bandAvgHips": 0.0013773255283900524,
+              "bandMaxHips": 0.08119343966245651,
+              "bandAvgSpine": 0.011582861384649062,
+              "bandStrayGt012": 47
+            }
+          }
+        },
+        "upperArm": {
+          "applied": false,
+          "before": {
+            "left": {
+              "bandVertices": 656,
+              "bandAvgUpperArm": 0.8752238447891503,
+              "bandAvgSpineNeck": 0,
+              "armClaimedVertices": 656,
+              "armClaimedAvgSpineNeck": 0,
+              "armClaimedStrayGt012": 0,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            },
+            "right": {
+              "bandVertices": 591,
+              "bandAvgUpperArm": 0.8805007148918566,
+              "bandAvgSpineNeck": 0.0067681893580254365,
+              "armClaimedVertices": 587,
+              "armClaimedAvgSpineNeck": 0,
+              "armClaimedStrayGt012": 0,
+              "hairLikeVertices": 4,
+              "hairLikeAvgSpineNeck": 0.9999999776482582
+            }
+          },
+          "after": {
+            "left": {
+              "bandVertices": 656,
+              "bandAvgUpperArm": 0.8752238447891503,
+              "bandAvgSpineNeck": 0,
+              "armClaimedVertices": 656,
+              "armClaimedAvgSpineNeck": 0,
+              "armClaimedStrayGt012": 0,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            },
+            "right": {
+              "bandVertices": 591,
+              "bandAvgUpperArm": 0.8805007148918566,
+              "bandAvgSpineNeck": 0.0067681893580254365,
+              "armClaimedVertices": 587,
+              "armClaimedAvgSpineNeck": 0,
+              "armClaimedStrayGt012": 0,
+              "hairLikeVertices": 4,
+              "hairLikeAvgSpineNeck": 0.9999999776482582
+            }
+          }
+        },
+        "geometryTouched": false,
+        "bonesTouched": false,
+        "bindMatricesTouched": false,
+        "weightsNormalized": true,
+        "notes": [
+          "Only skinIndex/skinWeight attribute values were written; POSITION/NORMAL/UV/morph/boneInverses/bind matrices/bounds are untouched.",
+          "Cuff repair is gated to arm-claimed vertices near the forearm so hair, chin/face, shoulder skin and skirt cloth are not modified.",
+          "Qwen right-leg asymmetry remains; qwenLegFixed=false (see qwenLegReason)."
+        ]
+      },
+      "independent": {
+        "bindPoseMaxDeltaM": 4.577783326179257e-08,
+        "positionBytesUnchanged": true,
+        "weightsNormalized": {
+          "normalized": true,
+          "badSlots": 0
+        },
+        "idempotent": {
+          "secondModifiedVertices": 0,
+          "secondApplied": false,
+          "weightsBytesUnchanged": true,
+          "positionBytesUnchanged": true
+        },
+        "modifiedVertices": {
+          "count": 339,
+          "maxDistToForearmM": 0.1769,
+          "maxDistToArmM": 0.1769,
+          "minArmWeightAfter": 0.514,
+          "headWeightGt03": 0,
+          "hipsDominatedFarFromArm": 0,
+          "belowHips": 0
+        },
+        "edgesBefore": {
+          "type": {
+            "ab": 0,
+            "explode": 0,
+            "maxR": 4.4,
+            "detail": []
+          },
+          "sit": {
+            "ab": 0,
+            "explode": 0,
+            "maxR": 5.1,
+            "detail": []
+          },
+          "complete": {
+            "ab": 2,
+            "explode": 2,
+            "maxR": 2.7,
+            "detail": [
+              {
+                "lb": 0.0152,
+                "lc": 0.0407
+              },
+              {
+                "lb": 0.0152,
+                "lc": 0.0407
+              }
+            ]
+          },
+          "desk": {
+            "ab": 7,
+            "explode": 37,
+            "maxR": 6.9,
+            "detail": [
+              {
+                "lb": 0.0171,
+                "lc": 0.0433
+              },
+              {
+                "lb": 0.0143,
+                "lc": 0.041
+              },
+              {
+                "lb": 0.019,
+                "lc": 0.052
+              },
+              {
+                "lb": 0.0208,
+                "lc": 0.0844
+              },
+              {
+                "lb": 0.0107,
+                "lc": 0.0486
+              },
+              {
+                "lb": 0.0107,
+                "lc": 0.0486
+              },
+              {
+                "lb": 0.0078,
+                "lc": 0.0404
+              },
+              {
+                "lb": 0.0098,
+                "lc": 0.0483
+              }
+            ]
+          }
+        },
+        "edgesAfter": {
+          "type": {
+            "ab": 0,
+            "explode": 0,
+            "maxR": 4.4,
+            "detail": []
+          },
+          "sit": {
+            "ab": 0,
+            "explode": 0,
+            "maxR": 5.1,
+            "detail": []
+          },
+          "complete": {
+            "ab": 2,
+            "explode": 2,
+            "maxR": 2.7,
+            "detail": [
+              {
+                "lb": 0.0152,
+                "lc": 0.0407
+              },
+              {
+                "lb": 0.0152,
+                "lc": 0.0407
+              }
+            ]
+          },
+          "desk": {
+            "ab": 7,
+            "explode": 37,
+            "maxR": 6.9,
+            "detail": [
+              {
+                "lb": 0.0171,
+                "lc": 0.0433
+              },
+              {
+                "lb": 0.0143,
+                "lc": 0.041
+              },
+              {
+                "lb": 0.019,
+                "lc": 0.052
+              },
+              {
+                "lb": 0.0208,
+                "lc": 0.0844
+              },
+              {
+                "lb": 0.0107,
+                "lc": 0.0486
+              },
+              {
+                "lb": 0.0107,
+                "lc": 0.0486
+              },
+              {
+                "lb": 0.0078,
+                "lc": 0.0404
+              },
+              {
+                "lb": 0.0098,
+                "lc": 0.0483
+              }
+            ]
+          }
+        },
+        "newlyExploded": {
+          "type": 0,
+          "sit": 0,
+          "desk": 0,
+          "complete": 0
+        },
+        "qwenLeg": {
+          "leftThighM": 0.47793861306497487,
+          "rightThighM": 0.5911330843227114,
+          "leftShinM": 0.4093487828967881,
+          "rightShinM": 0.43451095303294524,
+          "hipZDiffM": -0.2640041872621704,
+          "kneeZDiffM": 0.14133641408093375,
+          "ankleZDiffM": 7.31345607394851e-05,
+          "symmetric": false
+        }
+      }
+    },
+    {
+      "role": "kimi",
+      "file": "08_Kimi_V1.vrm",
+      "report": {
+        "ok": true,
+        "roleId": "kimi",
+        "skipped": false,
+        "applied": true,
+        "upperArmApplied": false,
+        "upperArmReason": "not applicable: no upper-arm stray weights verified for this role",
+        "qwenLegFixed": false,
+        "qwenLegReason": "not applicable",
+        "qwenLeg": null,
+        "cuff": {
+          "applied": true,
+          "modifiedVertices": 762,
+          "modifiedMeshes": 1,
+          "removedHipsWeight": 20.832202744640895,
+          "removedSpineWeight": 0.1736840096716577,
+          "before": {
+            "left": {
+              "coreVertices": 370,
+              "coreAvgHips": 0.006987007635620397,
+              "coreMaxHips": 0.16535434126853943,
+              "coreHipsGt003": 34,
+              "bandVertices": 2005,
+              "bandAvgHips": 0.0036819240647342584,
+              "bandMaxHips": 0.26274511218070984,
+              "bandAvgSpine": 0.005300211123286043,
+              "bandStrayGt012": 50
+            },
+            "right": {
+              "coreVertices": 274,
+              "coreAvgHips": 0.0117427749086824,
+              "coreMaxHips": 0.11764705926179886,
+              "coreHipsGt003": 40,
+              "bandVertices": 1663,
+              "bandAvgHips": 0.005992040690818664,
+              "bandMaxHips": 0.22745096683502197,
+              "bandAvgSpine": 0.006723090847231721,
+              "bandStrayGt012": 57
+            }
+          },
+          "after": {
+            "left": {
+              "coreVertices": 371,
+              "coreAvgHips": 0.0025609068638730464,
+              "coreMaxHips": 0.06535838544368744,
+              "coreHipsGt003": 9,
+              "bandVertices": 2005,
+              "bandAvgHips": 0.0016509228890838376,
+              "bandMaxHips": 0.11580109596252441,
+              "bandAvgSpine": 0.005253350782089697,
+              "bandStrayGt012": 35
+            },
+            "right": {
+              "coreVertices": 274,
+              "coreAvgHips": 0.004494420081516388,
+              "coreMaxHips": 0.04923892393708229,
+              "coreHipsGt003": 11,
+              "bandVertices": 1663,
+              "bandAvgHips": 0.0027807996243180205,
+              "bandMaxHips": 0.10956072062253952,
+              "bandAvgSpine": 0.006681352059658722,
+              "bandStrayGt012": 47
+            }
+          }
+        },
+        "upperArm": {
+          "applied": false,
+          "before": {
+            "left": {
+              "bandVertices": 552,
+              "bandAvgUpperArm": 0.8929889942856802,
+              "bandAvgSpineNeck": 5.683433129519656e-05,
+              "armClaimedVertices": 552,
+              "armClaimedAvgSpineNeck": 5.683433129519656e-05,
+              "armClaimedStrayGt012": 0,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            },
+            "right": {
+              "bandVertices": 558,
+              "bandAvgUpperArm": 0.8942573689004426,
+              "bandAvgSpineNeck": 7.05557047492928e-06,
+              "armClaimedVertices": 558,
+              "armClaimedAvgSpineNeck": 7.05557047492928e-06,
+              "armClaimedStrayGt012": 0,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            }
+          },
+          "after": {
+            "left": {
+              "bandVertices": 552,
+              "bandAvgUpperArm": 0.8929889942856802,
+              "bandAvgSpineNeck": 5.683433129519656e-05,
+              "armClaimedVertices": 552,
+              "armClaimedAvgSpineNeck": 5.683433129519656e-05,
+              "armClaimedStrayGt012": 0,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            },
+            "right": {
+              "bandVertices": 558,
+              "bandAvgUpperArm": 0.8942573689004426,
+              "bandAvgSpineNeck": 7.05557047492928e-06,
+              "armClaimedVertices": 558,
+              "armClaimedAvgSpineNeck": 7.05557047492928e-06,
+              "armClaimedStrayGt012": 0,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            }
+          }
+        },
+        "geometryTouched": false,
+        "bonesTouched": false,
+        "bindMatricesTouched": false,
+        "weightsNormalized": true,
+        "notes": [
+          "Only skinIndex/skinWeight attribute values were written; POSITION/NORMAL/UV/morph/boneInverses/bind matrices/bounds are untouched.",
+          "Cuff repair is gated to arm-claimed vertices near the forearm so hair, chin/face, shoulder skin and skirt cloth are not modified."
+        ]
+      },
+      "independent": {
+        "bindPoseMaxDeltaM": 5.2151048072552915e-08,
+        "positionBytesUnchanged": true,
+        "weightsNormalized": {
+          "normalized": true,
+          "badSlots": 0
+        },
+        "idempotent": {
+          "secondModifiedVertices": 0,
+          "secondApplied": false,
+          "weightsBytesUnchanged": true,
+          "positionBytesUnchanged": true
+        },
+        "modifiedVertices": {
+          "count": 762,
+          "maxDistToForearmM": 0.1695,
+          "maxDistToArmM": 0.1695,
+          "minArmWeightAfter": 0.494,
+          "headWeightGt03": 0,
+          "hipsDominatedFarFromArm": 1,
+          "belowHips": 0
+        },
+        "edgesBefore": {
+          "type": {
+            "ab": 0,
+            "explode": 1,
+            "maxR": 3,
+            "detail": [
+              {
+                "lb": 0.0179,
+                "lc": 0.046
+              }
+            ]
+          },
+          "sit": {
+            "ab": 0,
+            "explode": 0,
+            "maxR": 2.8,
+            "detail": []
+          },
+          "complete": {
+            "ab": 0,
+            "explode": 3,
+            "maxR": 4.2,
+            "detail": [
+              {
+                "lb": 0.0124,
+                "lc": 0.0411
+              },
+              {
+                "lb": 0.0198,
+                "lc": 0.0571
+              },
+              {
+                "lb": 0.0198,
+                "lc": 0.0571
+              }
+            ]
+          },
+          "desk": {
+            "ab": 30,
+            "explode": 54,
+            "maxR": 5.8,
+            "detail": [
+              {
+                "lb": 0.018,
+                "lc": 0.0671
+              },
+              {
+                "lb": 0.0294,
+                "lc": 0.1031
+              },
+              {
+                "lb": 0.0243,
+                "lc": 0.0853
+              },
+              {
+                "lb": 0.0167,
+                "lc": 0.0575
+              },
+              {
+                "lb": 0.0177,
+                "lc": 0.0476
+              },
+              {
+                "lb": 0.0073,
+                "lc": 0.0423
+              },
+              {
+                "lb": 0.0152,
+                "lc": 0.0466
+              },
+              {
+                "lb": 0.0157,
+                "lc": 0.0517
+              }
+            ]
+          }
+        },
+        "edgesAfter": {
+          "type": {
+            "ab": 0,
+            "explode": 0,
+            "maxR": 7.1,
+            "detail": []
+          },
+          "sit": {
+            "ab": 0,
+            "explode": 0,
+            "maxR": 6.8,
+            "detail": []
+          },
+          "complete": {
+            "ab": 0,
+            "explode": 3,
+            "maxR": 4.2,
+            "detail": [
+              {
+                "lb": 0.0124,
+                "lc": 0.0411
+              },
+              {
+                "lb": 0.0198,
+                "lc": 0.0571
+              },
+              {
+                "lb": 0.0198,
+                "lc": 0.0571
+              }
+            ]
+          },
+          "desk": {
+            "ab": 29,
+            "explode": 54,
+            "maxR": 6.5,
+            "detail": [
+              {
+                "lb": 0.018,
+                "lc": 0.0671
+              },
+              {
+                "lb": 0.0294,
+                "lc": 0.103
+              },
+              {
+                "lb": 0.0243,
+                "lc": 0.0853
+              },
+              {
+                "lb": 0.0167,
+                "lc": 0.0575
+              },
+              {
+                "lb": 0.0177,
+                "lc": 0.0476
+              },
+              {
+                "lb": 0.0073,
+                "lc": 0.0423
+              },
+              {
+                "lb": 0.0152,
+                "lc": 0.0466
+              },
+              {
+                "lb": 0.0157,
+                "lc": 0.0517
+              }
+            ]
+          }
+        },
+        "newlyExploded": {
+          "type": 0,
+          "sit": 0,
+          "desk": 0,
+          "complete": 0
+        },
+        "qwenLeg": null
+      }
+    },
+    {
+      "role": "minimax",
+      "file": "09_MiniMax_V2.vrm",
+      "report": {
+        "ok": true,
+        "roleId": "minimax",
+        "skipped": false,
+        "applied": true,
+        "upperArmApplied": false,
+        "upperArmReason": "not applicable: no upper-arm stray weights verified for this role",
+        "qwenLegFixed": false,
+        "qwenLegReason": "not applicable",
+        "qwenLeg": null,
+        "cuff": {
+          "applied": true,
+          "modifiedVertices": 2688,
+          "modifiedMeshes": 1,
+          "removedHipsWeight": 120.11760023011908,
+          "removedSpineWeight": 18.43299463493564,
+          "before": {
+            "left": {
+              "coreVertices": 1953,
+              "coreAvgHips": 0.013069114512852137,
+              "coreMaxHips": 0.14173229038715363,
+              "coreHipsGt003": 307,
+              "bandVertices": 2936,
+              "bandAvgHips": 0.014638221643139337,
+              "bandMaxHips": 0.18431372940540314,
+              "bandAvgSpine": 0.005597606460704679,
+              "bandStrayGt012": 170
+            },
+            "right": {
+              "coreVertices": 2565,
+              "coreAvgHips": 0.015981086911579147,
+              "coreMaxHips": 0.17716534435749054,
+              "coreHipsGt003": 487,
+              "bandVertices": 3748,
+              "bandAvgHips": 0.016196566650404406,
+              "bandMaxHips": 0.20000000298023224,
+              "bandAvgSpine": 0.009772841141135765,
+              "bandStrayGt012": 244
+            }
+          },
+          "after": {
+            "left": {
+              "coreVertices": 1954,
+              "coreAvgHips": 0.0018893450076371916,
+              "coreMaxHips": 0.053491249680519104,
+              "coreHipsGt003": 34,
+              "bandVertices": 2936,
+              "bandAvgHips": 0.002383565266511566,
+              "bandMaxHips": 0.08697916567325592,
+              "bandAvgSpine": 0.004008242141489551,
+              "bandStrayGt012": 32
+            },
+            "right": {
+              "coreVertices": 2567,
+              "coreAvgHips": 0.0017298685156092518,
+              "coreMaxHips": 0.0655805692076683,
+              "coreHipsGt003": 31,
+              "bandVertices": 3748,
+              "bandAvgHips": 0.0027583346083277552,
+              "bandMaxHips": 0.0914779081940651,
+              "bandAvgSpine": 0.0068521464564653715,
+              "bandStrayGt012": 77
+            }
+          }
+        },
+        "upperArm": {
+          "applied": false,
+          "before": {
+            "left": {
+              "bandVertices": 326,
+              "bandAvgUpperArm": 0.9100297544997162,
+              "bandAvgSpineNeck": 0.00015610001232772153,
+              "armClaimedVertices": 326,
+              "armClaimedAvgSpineNeck": 0.00015610001232772153,
+              "armClaimedStrayGt012": 0,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            },
+            "right": {
+              "bandVertices": 801,
+              "bandAvgUpperArm": 0.8863150336025062,
+              "bandAvgSpineNeck": 0.00024957345454452485,
+              "armClaimedVertices": 801,
+              "armClaimedAvgSpineNeck": 0.00024957345454452485,
+              "armClaimedStrayGt012": 0,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            }
+          },
+          "after": {
+            "left": {
+              "bandVertices": 326,
+              "bandAvgUpperArm": 0.9100297544997162,
+              "bandAvgSpineNeck": 0.00015610001232772153,
+              "armClaimedVertices": 326,
+              "armClaimedAvgSpineNeck": 0.00015610001232772153,
+              "armClaimedStrayGt012": 0,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            },
+            "right": {
+              "bandVertices": 801,
+              "bandAvgUpperArm": 0.8863150336025062,
+              "bandAvgSpineNeck": 0.00024957345454452485,
+              "armClaimedVertices": 801,
+              "armClaimedAvgSpineNeck": 0.00024957345454452485,
+              "armClaimedStrayGt012": 0,
+              "hairLikeVertices": 0,
+              "hairLikeAvgSpineNeck": 0
+            }
+          }
+        },
+        "geometryTouched": false,
+        "bonesTouched": false,
+        "bindMatricesTouched": false,
+        "weightsNormalized": true,
+        "notes": [
+          "Only skinIndex/skinWeight attribute values were written; POSITION/NORMAL/UV/morph/boneInverses/bind matrices/bounds are untouched.",
+          "Cuff repair is gated to arm-claimed vertices near the forearm so hair, chin/face, shoulder skin and skirt cloth are not modified."
+        ]
+      },
+      "independent": {
+        "bindPoseMaxDeltaM": 5.186846704541393e-08,
+        "positionBytesUnchanged": true,
+        "weightsNormalized": {
+          "normalized": true,
+          "badSlots": 0
+        },
+        "idempotent": {
+          "secondModifiedVertices": 0,
+          "secondApplied": false,
+          "weightsBytesUnchanged": true,
+          "positionBytesUnchanged": true
+        },
+        "modifiedVertices": {
+          "count": 2688,
+          "maxDistToForearmM": 0.1747,
+          "maxDistToArmM": 0.1747,
+          "minArmWeightAfter": 0.424,
+          "headWeightGt03": 0,
+          "hipsDominatedFarFromArm": 0,
+          "belowHips": 0
+        },
+        "edgesBefore": {
+          "type": {
+            "ab": 0,
+            "explode": 0,
+            "maxR": 5.2,
+            "detail": []
+          },
+          "sit": {
+            "ab": 0,
+            "explode": 0,
+            "maxR": 4.4,
+            "detail": []
+          },
+          "complete": {
+            "ab": 0,
+            "explode": 0,
+            "maxR": 7.7,
+            "detail": []
+          },
+          "desk": {
+            "ab": 1,
+            "explode": 7,
+            "maxR": 8.7,
+            "detail": [
+              {
+                "lb": 0.0072,
+                "lc": 0.0432
+              },
+              {
+                "lb": 0.011,
+                "lc": 0.0521
+              },
+              {
+                "lb": 0.0087,
+                "lc": 0.044
+              },
+              {
+                "lb": 0.0097,
+                "lc": 0.0425
+              },
+              {
+                "lb": 0.0125,
+                "lc": 0.0637
+              },
+              {
+                "lb": 0.0089,
+                "lc": 0.0437
+              },
+              {
+                "lb": 0.0088,
+                "lc": 0.0401
+              }
+            ]
+          }
+        },
+        "edgesAfter": {
+          "type": {
+            "ab": 1,
+            "explode": 1,
+            "maxR": 5.2,
+            "detail": [
+              {
+                "lb": 0.0152,
+                "lc": 0.0437
+              }
+            ]
+          },
+          "sit": {
+            "ab": 1,
+            "explode": 1,
+            "maxR": 4.4,
+            "detail": [
+              {
+                "lb": 0.0152,
+                "lc": 0.0419
+              }
+            ]
+          },
+          "complete": {
+            "ab": 0,
+            "explode": 0,
+            "maxR": 7.7,
+            "detail": []
+          },
+          "desk": {
+            "ab": 1,
+            "explode": 7,
+            "maxR": 8.7,
+            "detail": [
+              {
+                "lb": 0.0072,
+                "lc": 0.0432
+              },
+              {
+                "lb": 0.011,
+                "lc": 0.0521
+              },
+              {
+                "lb": 0.0087,
+                "lc": 0.044
+              },
+              {
+                "lb": 0.0097,
+                "lc": 0.0425
+              },
+              {
+                "lb": 0.0125,
+                "lc": 0.0637
+              },
+              {
+                "lb": 0.0089,
+                "lc": 0.0437
+              },
+              {
+                "lb": 0.0088,
+                "lc": 0.0401
+              }
+            ]
+          }
+        },
+        "newlyExploded": {
+          "type": 1,
+          "sit": 1,
+          "desk": 0,
+          "complete": 0
+        },
+        "qwenLeg": null
+      }
+    }
+  ],
+  "skippedRoles": [
+    {
+      "role": "doubao",
+      "file": "10_豆包_V2.vrm",
+      "report": {
+        "ok": true,
+        "skipped": true,
+        "applied": false,
+        "reason": "healthy role (doubao) skipped untouched",
+        "upperArmApplied": false,
+        "qwenLegFixed": false,
+        "modifiedVertices": 0
+      },
+      "weightsUnchanged": true,
+      "positionBytesUnchanged": true
+    },
+    {
+      "role": "deepseek",
+      "file": "01_DeepSeek_V7.vrm",
+      "report": {
+        "ok": true,
+        "skipped": true,
+        "applied": false,
+        "reason": "healthy role (deepseek) skipped untouched",
+        "upperArmApplied": false,
+        "qwenLegFixed": false,
+        "modifiedVertices": 0
+      },
+      "weightsUnchanged": true,
+      "positionBytesUnchanged": true
+    }
+  ],
+  "rawRootFallback": {
+    "role": "gpt",
+    "passedRawRoot": true,
+    "ok": true,
+    "applied": true,
+    "modifiedVertices": 357
+  }
+}

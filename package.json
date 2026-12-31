@@ -14,9 +14,11 @@
     "pack:release": "node scripts/package-release.mjs",
     "test:batch": "node --experimental-strip-types --test tests/batch.test.mjs",
     "test:studio:batch": "node tests/studio-vrm-batch.mjs",
-    "test:office:batch": "node tests/office_roles_batch.mjs"
+    "test:office:batch": "node tests/office_roles_batch.mjs",
+    "test:vitality": "node --test tests/vitality.test.mjs"
   },
   "devDependencies": {
+    "@pixiv/three-vrm-animation": "3.7.0",
     "@types/three": "^0.188.0",
     "typescript": "~7.1.2",
     "vite": "^8.4.5"

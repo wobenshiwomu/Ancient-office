@@ -1,0 +1,405 @@
+{
+  "generatedAt": "2026-12-31T07:19:15.503Z",
+  "threshold": 2.5,
+  "minEdgeLength": 0.008,
+  "roles": {
+    "kimi": {
+      "file": "08_Kimi_V1.vrm",
+      "vertices": 148167,
+      "domainVertices": 102484,
+      "modifiedVertices": 96146,
+      "repairedComponents": 39,
+      "typePose": {
+        "before": {
+          "skirt": {
+            "edgesOverThreshold": 4301,
+            "maxStretch": 14.760518540381382,
+            "edgesEvaluated": 129017
+          },
+          "all": {
+            "edgesOverThreshold": 4305,
+            "maxStretch": 14.760518540381382,
+            "edgesEvaluated": 182812
+          }
+        },
+        "after": {
+          "skirt": {
+            "edgesOverThreshold": 38,
+            "maxStretch": 4.920800995809676,
+            "edgesEvaluated": 129017
+          },
+          "all": {
+            "edgesOverThreshold": 42,
+            "maxStretch": 4.920800995809676,
+            "edgesEvaluated": 182812
+          }
+        },
+        "skirtReduction": 0.9911648453847942,
+        "allReduction": 0.9902439024390244,
+        "newExplodingInSkirtScope": 38,
+        "newExplodingAtArmSeam": 0,
+        "newExplodingOutsideScope": 0,
+        "pureArmEdgesUnchanged": 15123,
+        "pureArmEdgesChanged": 0,
+        "armSeamEdges": 1261,
+        "armSeamEdgesChanged": 55
+      },
+      "deskPose": {
+        "before": {
+          "skirt": {
+            "edgesOverThreshold": 4419,
+            "maxStretch": 15.372059606022905,
+            "edgesEvaluated": 129017
+          },
+          "all": {
+            "edgesOverThreshold": 4916,
+            "maxStretch": 15.372059606022905,
+            "edgesEvaluated": 182812
+          }
+        },
+        "after": {
+          "skirt": {
+            "edgesOverThreshold": 48,
+            "maxStretch": 5.185259578071702,
+            "edgesEvaluated": 129017
+          },
+          "all": {
+            "edgesOverThreshold": 545,
+            "maxStretch": 5.361559738868933,
+            "edgesEvaluated": 182812
+          }
+        },
+        "skirtReduction": 0.9891378139850645
+      },
+      "idempotentSecondCall": {
+        "modifiedVertices": 0,
+        "reason": "already-repaired"
+      },
+      "geometryBytesIdentical": {
+        "position": true,
+        "normal": true,
+        "uv": true
+      }
+    },
+    "minimax": {
+      "file": "09_MiniMax_V2.vrm",
+      "vertices": 133885,
+      "domainVertices": 57912,
+      "modifiedVertices": 53545,
+      "repairedComponents": 4,
+      "typePose": {
+        "before": {
+          "skirt": {
+            "edgesOverThreshold": 1598,
+            "maxStretch": 10.667787846470683,
+            "edgesEvaluated": 73050
+          },
+          "all": {
+            "edgesOverThreshold": 1622,
+            "maxStretch": 10.667787846470683,
+            "edgesEvaluated": 123241
+          }
+        },
+        "after": {
+          "skirt": {
+            "edgesOverThreshold": 201,
+            "maxStretch": 14.962862828668737,
+            "edgesEvaluated": 73050
+          },
+          "all": {
+            "edgesOverThreshold": 227,
+            "maxStretch": 14.962862828668737,
+            "edgesEvaluated": 123241
+          }
+        },
+        "skirtReduction": 0.8742177722152691,
+        "allReduction": 0.8600493218249075,
+        "newExplodingInSkirtScope": 203,
+        "newExplodingAtArmSeam": 2,
+        "newExplodingOutsideScope": 0,
+        "pureArmEdgesUnchanged": 19762,
+        "pureArmEdgesChanged": 0,
+        "armSeamEdges": 1436,
+        "armSeamEdgesChanged": 13
+      },
+      "deskPose": {
+        "before": {
+          "skirt": {
+            "edgesOverThreshold": 1635,
+            "maxStretch": 10.514255367509833,
+            "edgesEvaluated": 73050
+          },
+          "all": {
+            "edgesOverThreshold": 1704,
+            "maxStretch": 10.514255367509833,
+            "edgesEvaluated": 123241
+          }
+        },
+        "after": {
+          "skirt": {
+            "edgesOverThreshold": 190,
+            "maxStretch": 12.036490924390609,
+            "edgesEvaluated": 73050
+          },
+          "all": {
+            "edgesOverThreshold": 259,
+            "maxStretch": 12.036490924390609,
+            "edgesEvaluated": 123241
+          }
+        },
+        "skirtReduction": 0.8837920489296636
+      },
+      "idempotentSecondCall": {
+        "modifiedVertices": 0,
+        "reason": "already-repaired"
+      },
+      "geometryBytesIdentical": {
+        "position": true,
+        "normal": true,
+        "uv": true
+      }
+    },
+    "gpt": {
+      "file": "03_GPT_V2.vrm",
+      "vertices": 64111,
+      "domainVertices": 26620,
+      "modifiedVertices": 22300,
+      "repairedComponents": 71,
+      "typePose": {
+        "before": {
+          "skirt": {
+            "edgesOverThreshold": 1536,
+            "maxStretch": 13.649418729525685,
+            "edgesEvaluated": 34083
+          },
+          "all": {
+            "edgesOverThreshold": 1577,
+            "maxStretch": 13.649418729525685,
+            "edgesEvaluated": 70224
+          }
+        },
+        "after": {
+          "skirt": {
+            "edgesOverThreshold": 35,
+            "maxStretch": 8.351961001460728,
+            "edgesEvaluated": 34083
+          },
+          "all": {
+            "edgesOverThreshold": 76,
+            "maxStretch": 8.694922148160583,
+            "edgesEvaluated": 70224
+          }
+        },
+        "skirtReduction": 0.9772135416666666,
+        "allReduction": 0.9518072289156626,
+        "newExplodingInSkirtScope": 35,
+        "newExplodingAtArmSeam": 0,
+        "newExplodingOutsideScope": 0,
+        "pureArmEdgesUnchanged": 8336,
+        "pureArmEdgesChanged": 0,
+        "armSeamEdges": 970,
+        "armSeamEdgesChanged": 57
+      },
+      "deskPose": {
+        "before": {
+          "skirt": {
+            "edgesOverThreshold": 1570,
+            "maxStretch": 13.347352847335253,
+            "edgesEvaluated": 34083
+          },
+          "all": {
+            "edgesOverThreshold": 1681,
+            "maxStretch": 13.347352847335253,
+            "edgesEvaluated": 70224
+          }
+        },
+        "after": {
+          "skirt": {
+            "edgesOverThreshold": 43,
+            "maxStretch": 8.217391731986819,
+            "edgesEvaluated": 34083
+          },
+          "all": {
+            "edgesOverThreshold": 154,
+            "maxStretch": 8.217391731986819,
+            "edgesEvaluated": 70224
+          }
+        },
+        "skirtReduction": 0.9726114649681529
+      },
+      "idempotentSecondCall": {
+        "modifiedVertices": 0,
+        "reason": "already-repaired"
+      },
+      "geometryBytesIdentical": {
+        "position": true,
+        "normal": true,
+        "uv": true
+      }
+    },
+    "glm": {
+      "file": "05_GLM_V1.vrm",
+      "vertices": 61644,
+      "domainVertices": 14361,
+      "modifiedVertices": 11377,
+      "repairedComponents": 60,
+      "typePose": {
+        "before": {
+          "skirt": {
+            "edgesOverThreshold": 162,
+            "maxStretch": 13.123061368019858,
+            "edgesEvaluated": 17006
+          },
+          "all": {
+            "edgesOverThreshold": 296,
+            "maxStretch": 13.123061368019858,
+            "edgesEvaluated": 50991
+          }
+        },
+        "after": {
+          "skirt": {
+            "edgesOverThreshold": 10,
+            "maxStretch": 3.2788007792703002,
+            "edgesEvaluated": 17006
+          },
+          "all": {
+            "edgesOverThreshold": 144,
+            "maxStretch": 4.873995493701188,
+            "edgesEvaluated": 50991
+          }
+        },
+        "skirtReduction": 0.9382716049382716,
+        "allReduction": 0.5135135135135135,
+        "newExplodingInSkirtScope": 8,
+        "newExplodingAtArmSeam": 0,
+        "newExplodingOutsideScope": 0,
+        "pureArmEdgesUnchanged": 11665,
+        "pureArmEdgesChanged": 0,
+        "armSeamEdges": 581,
+        "armSeamEdgesChanged": 18
+      },
+      "deskPose": {
+        "before": {
+          "skirt": {
+            "edgesOverThreshold": 181,
+            "maxStretch": 12.351477936662402,
+            "edgesEvaluated": 17006
+          },
+          "all": {
+            "edgesOverThreshold": 483,
+            "maxStretch": 12.351477936662402,
+            "edgesEvaluated": 50991
+          }
+        },
+        "after": {
+          "skirt": {
+            "edgesOverThreshold": 31,
+            "maxStretch": 3.5913457523374976,
+            "edgesEvaluated": 17006
+          },
+          "all": {
+            "edgesOverThreshold": 333,
+            "maxStretch": 6.266335657621536,
+            "edgesEvaluated": 50991
+          }
+        },
+        "skirtReduction": 0.8287292817679558
+      },
+      "idempotentSecondCall": {
+        "modifiedVertices": 0,
+        "reason": "already-repaired"
+      },
+      "geometryBytesIdentical": {
+        "position": true,
+        "normal": true,
+        "uv": true
+      }
+    },
+    "gemini": {
+      "file": "04_Gemini_V2.vrm",
+      "vertices": 141258,
+      "domainVertices": 74267,
+      "modifiedVertices": 68287,
+      "repairedComponents": 6,
+      "typePose": {
+        "before": {
+          "skirt": {
+            "edgesOverThreshold": 1231,
+            "maxStretch": 7.465637050114976,
+            "edgesEvaluated": 93848
+          },
+          "all": {
+            "edgesOverThreshold": 1232,
+            "maxStretch": 7.465637050114976,
+            "edgesEvaluated": 163306
+          }
+        },
+        "after": {
+          "skirt": {
+            "edgesOverThreshold": 116,
+            "maxStretch": 15.735879068256637,
+            "edgesEvaluated": 93848
+          },
+          "all": {
+            "edgesOverThreshold": 117,
+            "maxStretch": 15.735879068256637,
+            "edgesEvaluated": 163306
+          }
+        },
+        "skirtReduction": 0.9057676685621446,
+        "allReduction": 0.9050324675324676,
+        "newExplodingInSkirtScope": 116,
+        "newExplodingAtArmSeam": 0,
+        "newExplodingOutsideScope": 0,
+        "pureArmEdgesUnchanged": 25486,
+        "pureArmEdgesChanged": 0,
+        "armSeamEdges": 1561,
+        "armSeamEdgesChanged": 104
+      },
+      "deskPose": {
+        "before": {
+          "skirt": {
+            "edgesOverThreshold": 1224,
+            "maxStretch": 7.888144196532741,
+            "edgesEvaluated": 93848
+          },
+          "all": {
+            "edgesOverThreshold": 1787,
+            "maxStretch": 7.888144196532741,
+            "edgesEvaluated": 163306
+          }
+        },
+        "after": {
+          "skirt": {
+            "edgesOverThreshold": 173,
+            "maxStretch": 13.410772078373707,
+            "edgesEvaluated": 93848
+          },
+          "all": {
+            "edgesOverThreshold": 736,
+            "maxStretch": 13.410772078373707,
+            "edgesEvaluated": 163306
+          }
+        },
+        "skirtReduction": 0.8586601307189543
+      },
+      "idempotentSecondCall": {
+        "modifiedVertices": 0,
+        "reason": "already-repaired"
+      },
+      "geometryBytesIdentical": {
+        "position": true,
+        "normal": true,
+        "uv": true
+      }
+    }
+  },
+  "skip": {
+    "deepseek": {
+      "ok": true,
+      "skipped": true,
+      "modifiedVertices": 0,
+      "reason": "out-of-scope-role"
+    }
+  }
+}

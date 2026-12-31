@@ -1,5 +1,9 @@
 # 小克 0 号工位坐姿/侧视修复交付与云端复测说明
 
+> **历史记录（已被后续方案取代）**：本文档记录的是早期"后蒙皮 PBD 裙摆修正 + 几何抬升 + 肩骨位移 + 50° 折颈"方案。该方案因下巴尖锥、发丝翼片/白针与裙摆副作用已被撤除；当前实现为**原始 VRM 纯蒙皮权重修复 + 干净归一化骨骼坐姿**（`src/claude-rig-weights.ts`、`src/claude-fix.ts`、`src/claude-pose.ts`，无 PBD、无几何抬升、无骨骼枢轴移动）。当前行为以 `README.md`、`NOTICE-CLAUDE.txt` 与 `tests/claude_mesh_regression.mjs` 为准，本文档仅保留作排查历史参考。
+
+## 1. 工作副本与完整性边界
+
 ## 1. 工作副本与完整性边界
 
 - 原目录：`~/codex-workspace/office-97bb3a4`（保留原版，未在其中开发）。

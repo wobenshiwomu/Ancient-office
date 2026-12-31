@@ -14,6 +14,28 @@
 node --experimental-strip-types --test tests/gemini-cat-demo.test.mjs
 ```
 
+## 办公室活力动作（离线寻路与动作模板，默认关闭自动离座）
+
+首屏默认仍是小克稳定坐在 01 工位打字。用户可通过工位面板里的快捷小按钮（「思考」「举手」「溜达」「自动」）或「动作调试」下拉中的活力选项触发：
+
+- **思考 / 举手 / 举手欢呼**：座位上播放上半身动作叠加（骨盆、双腿和落座位置仍由坐姿解算保持，手从键盘抬起举手或做观察思考，再平滑回到打字）；「动作调试」里也有 `greet`（举手挥手）与 `cheer`（举手欢呼）。
+- **溜达一圈（自动 A* 寻路）**：角色起身退到椅后过道，用 `src/navigation.ts` 的网格 A* 绕开工位桌椅障碍走到休息区、窗边或大厅南侧，播放伸展放松、举手打气、观察思考等动作，再沿 A* 路径走回椅后过道并坐回工位打字。若目的地不可达会安全拒绝，不会撞墙或留在路上。
+- **自动（自动生活循环）**：开启后在「在岗打字、座位思考、座位举手、起身寻路去休息再回来」之间按确定性随机间隔自主切换；关闭后角色会走回工位恢复打字。所有活力动作仅在用户显式触发或开启自动后运行。
+- 所有内置 VRM 角色（小克、9 个 AI 角色与本地导入 VRM）均支持活力动作（仅作用于运行时归一化骨骼旋转，不修改任何模型原始几何与 `.vrm` 字节）。
+
+动作模板来自明确允许再分发的 `.vrma` 素材（Overte / High Fidelity 派生的 Apache-2.0 动作，以及 founden-bot 的 CC0 动作 `joy` 与 `optimism`，共 9 个内嵌动作，逐文件清单以 `NOTICE-MOTIONS.txt` 为准）。通过 `scripts/prepare-motion-clips.mjs` 预烘焙为按 humanoid 骨骼角色名索引的紧凑四元数关键帧（`src/vitality/clip-data.ts`），离线包运行时直接采样内嵌数据，**不加载任何外部 `.vrma` 文件、不发起任何网络请求**。完整来源、修改说明与 Apache-2.0 全文见根目录 `NOTICE-MOTIONS.txt`（同时并入发行包 `许可证.txt` / `LICENSES.txt` 与离线 HTML 内联许可注释）。
+
+## 其他内置 AI 角色：纯权重绑定修复（运行时，不改原文件）
+
+加载内置 AI 角色（DeepSeek / GPT / Gemini / GLM / Grok / Qwen / Kimi / MiniMax / 豆包，从 `AI-Avatars/VRM/` 读取）时，`loadOfficeRole` 会在完成坐姿求解后调用两个纯 `skinIndex`/`skinWeight` 修复模块（不改 `POSITION`/`NORMAL`/`UV`/morph/`boneInverses`/骨骼，不改 `.vrm` 文件；二次调用幂等）：
+
+- **袖口/大臂修复**（`src/role-limb-repair.ts`）：清除 7 个角色（GPT、Gemini、GLM、Grok、Qwen、Kimi、MiniMax）袖口混入的 `Hips`/`Spine` 错配权重并归回前臂手臂链。实测袖口核心区平均 `Hips` 权重下降约 55%–90%（如 Gemini 左 `0.0186→0.0024`、右 `0.0168→0.0019`，MiniMax 左 `0.0131→0.0019`、右 `0.0160→0.0017`，Gemini 核心最大 `Hips` `0.271→0.091`）；测试确认无新增爆炸长边（新增边界 >2.5x 且 >4cm 拉伸边最多 3 条/姿态，阈值 4；总爆炸边数不增加）、几何/绑定矩阵不变、修改顶点全部位于手臂/袖口包络内（不碰头/发/裙）。证据图见 `validation/role-repair/cuff-hips-stray-before-after.png` 与 `arm-edge-stretch-before-after.png`。
+- **大臂现状（如实说明）**：Gemini / Grok 大臂区域混入的 `Spine`/`Neck` 权重经排查，纯 `Spine`/`Neck` 顶点是与手臂重叠的长发片，仅靠权重转移会在袖口边界产生新的 >2.5x 拉伸长边，故大臂转移**默认不启用**（`upperArmApplied=false`，报告保留修复前后实测残差）；角色原有绑定保持不变。
+- **裙摆/下体修复**（`src/role-skirt-repair.ts`）：重建 5 个角色（Kimi、MiniMax、GPT、GLM、Gemini）髋部以下（裙摆与腿部表面）的平滑 `Hips→UpLeg→LowerLeg` 权重场；保留脚、手臂、脊柱、颈部通道，上体/袖口权重逐字节不变。实测裙摆域 >2.5x 拉伸边：Kimi `4,301→38`（−99.1%）、GPT `1,536→35`（−97.7%）、GLM `162→10`（−93.8%）、Gemini `1,231→116`（−90.6%）、MiniMax `1,598→201`（−87.4%）；桌面/坐姿同样下降 83%–99%；无新增域外爆炸边、二次调用 0 改动。
+- **已知限制**：MiniMax / Gemini 最大单边拉伸比仍偏高（`10.67→14.96x`、`7.47→15.74x`，集中在髋侧与手相邻的少数边），但超阈值边数分别下降 87%/91%；Qwen 右腿静止骨骼枢轴 Z 与左腿相差约 26.4cm（大腿 47.79 vs 59.11cm），在不改 `boneInverses`/绑定矩阵/`POSITION` 的前提下无法用纯权重干净修复，如实跳过并记录（`qwenLegFixed=false`）；DeepSeek / 豆包 健康，未修改。
+- 实测数据与图表见 `validation/role-repair/`；验收命令：`node --test tests/role-limb-repair.test.mjs`（12/12）与 `node --test tests/role-skirt-repair.test.mjs`（7/7），需要 `AI-Avatars/VRM/`（可用 `ROLE_VRM_DIR` 指定）。
+- 其他角色模型同样来自 VA-models、CC BY-NC-SA 4.0（署名与逐文件哈希见 `AI-Avatars/ATTRIBUTION.md`、`AI-Avatars/LICENSE.md`、`AI-Avatars/SOURCES.md`）；以上运行时权重修改属于改动说明。
+
 ## 角色资产署名与许可（重要）
 
 小克三维模型采用 **CC BY-NC-SA 4.0（知识共享 署名—非商业性使用—相同方式共享 4.0 国际许可）**，仅限非商业用途：
@@ -21,7 +43,7 @@ node --experimental-strip-types --test tests/gemini-cat-demo.test.mjs
 - **角色设计**：**ZipZipPipe**（《大 AI 与小 AI 们》，来源 https://www.bilibili.com/video/BV1tE9XBbErS/ ，空间 https://space.bilibili.com/4168597 ，插画合集 https://www.pixiv.net/artworks/148186519 ）
 - **三维模型**：**ApprenTice**「AI 娘全家桶」（来源 https://www.aplaybox.com/details/model/3uR3BbUTlkUW ，空间 https://space.bilibili.com/634972797 ）
 - **VRM 转制**：**VA 项目贡献者**（转换为 VRM 1.0、调整站姿朝向、加入基础表情与五种口型、新增人形骨骼蒙皮；来源仓库 https://github.com/yincongcyincong/VA-models ，模型目录 `assets/models/ai-girls/02_Claude_V3/model.vrm`）
-- **修改与打包说明**：原始 VRM 文件（`02_Claude_V3.vrm`，22,693,548 字节，SHA-256 `68d45e31d4537fab19872629b2363b9971a7461e77d6a0c432fda4a5ea2a2f0c`）字节本身未改动；离线打包时经 gzip 无损压缩与 Base64 编码内嵌于 `office.html`（仅作分发形式转换，运行时在本地内存解压还原）；运行时仅对内置小克采用专用坐姿适配（骨盆位置与躯干分段前倾、对称肘部圆投影与手肘 IK、腕部键盘与脚底贴地约束；肩根源骨架左右差异仅对内置小克补偿），并在运行时把小克主材质自发光强度调至 0.62 防止过曝。运行时仅对具有橙红发色贴图证据且位于发区包络内的发丝做局部手臂权重转移（只平滑拓扑包络标量，不改真实非发色衣袖）；同时把前下巴 morph 顶点中的 neck/spine 权重归一到 head，并抬高、展开下颌底部轮廓，避免打字前倾和正面近景相机把下巴拉成尖锥；面部 morph 属性本身保持不变。运行时还对浅色内腿皮肤中明显错配为高髋权重的局部顶点做小幅腿部权重调整、用边长距离约束与扶手碰撞修正做坐姿裙摆形变（原始 .vrm 字节不变）。通过文件选择器导入的其他本地 VRM 走通用导入与通用坐姿逻辑，不启用上述小克专用修正。
+- **修改与打包说明**：原始 VRM 文件（`02_Claude_V3.vrm`，22,693,548 字节，SHA-256 `68d45e31d4537fab19872629b2363b9971a7461e77d6a0c432fda4a5ea2a2f0c`）字节本身未改动；离线打包时经 gzip 无损压缩与 Base64 编码内嵌于 `office.html`（仅作分发形式转换，运行时在本地内存解压还原）。运行时把主材质自发光强度调至 0.62 防止过曝；并仅改写主 SkinnedMesh 的 `skinIndex`/`skinWeight` 蒙皮权重：把下巴/下唇前下方 85 个顶点中混入的 neck/spine2 权重收敛到 head（Head 平均约 0.74 → 1.0）、把表情 morph 面部顶点中的非 head 权重归一到 head、把内肩发区中同时满足橙红发色贴图证据与发区包络的发丝手臂权重收敛（外展的 T-pose 侧发锁保留原手臂绑定，避免被头骨带成横向翼片）、清除上臂/前臂袖口混入的躯干（spine/neck/hips）错配权重；不改写 POSITION/NORMAL/UV/morph 几何属性、不移动骨骼枢轴或绑定矩阵、不新增顶点位移属性或 PBD 后处理，原始静态外观保持不变。运行时仅对内置小克使用干净归一化骨骼坐姿（骨盆落点、双腿与双臂两段 IK、轻微分段前倾 0.15/0.08 rad、颈部 0.08/0.04 rad、指尖闭环落键、鞋底贴地；对 `human.update()` 幂等，无 50° 折颈、无 raw 肩骨位移、无裙摆 PBD/几何抬升/扶手碰撞后处理）。通过文件选择器导入的其他本地 VRM 走通用导入与通用坐姿逻辑，不启用上述小克专用权重修正与坐姿。
 - **许可分离（不混用）**：模型资产许可为 CC BY-NC-SA 4.0，与项目软件代码、VA 代码（Apache-2.0）以及 three / lucide / @pixiv/three-vrm（MIT）等代码许可证**分开适用、互不混用**。代码许可证不授予模型权利，模型 CC BY-NC-SA 4.0 也不改变代码许可。
 
 完整中文条款说明与提取原始 VRM 方法见根目录 **`NOTICE-CLAUDE.txt`**（会一并打包进发行包 `许可证.txt` 与 `source/`）。模型为非官方同人拟人创作，与品牌官方无隶属关系。原创小折与软件代码随项目提供。
@@ -89,13 +111,11 @@ npm run build:offline
 - 运行时 `src/main.ts` 读取该数据块，用浏览器原生 `DecompressionStream('gzip')` 在本机内存解压并通过 `openVRM` 解析（GLB 字节长度与魔数双重校验），全程无任何 `fetch` 或网络请求，兼容 `file://` 与 `set_content` 离线测试。
 - 若原始文件缺失或 SHA-256 不符，`offline.mjs` 会直接报错退出并打印实际哈希，确保产出的 `office.html` 一定包含正确的小克。
 
-## NeDO 裙摆碰撞增强
+## NeDO 裙摆碰撞增强（当前版本未启用）
 
-办公室内置小克会在浏览器提供 WebGPU 且 NeDO 权重可访问时，额外启动 `nedo-web-sim` 布料 sidecar。它会焊接裙摆 UV 重复点，使用腿部和手臂胶囊体、椅子扶手与坐垫盒体作为碰撞体，并把 NeDO 的异步快照写回现有裙摆形变属性。当前的 CPU/PBD 裙摆修正仍保留，用于 WebGPU 不可用、权重缺失或浏览器回读失败时的回退路径。
+仓库保留 `src/nedo-cloth.ts` 与 `nedo-web-sim` 依赖作为历史实验模块，但当前办公室入口不再为内置小克启动 NeDO 布料 sidecar，也不再执行 CPU/PBD 裙摆修正：小克改为纯蒙皮权重修复 + 干净归一化骨骼坐姿，裙摆按原生蒙皮随腿部动作自然形变，无后蒙皮顶点位移或 PBD 后处理。`src/main.ts` 仅保留对 `NedoClothDriver` 的类型引用（运行时不会加载该模块），发行构建也不包含 NeDO 权重文件。
 
-NeDO 只处理衣物和身体碰撞。脸部网格、表情 morph 与下巴蒙皮由小克专用修正和坐姿 IK 处理。面部俯角已收轻，避免打字姿势让上脸区域产生压缩观感。
-
-`nedo-web-sim` 代码按 Apache-2.0 使用。它随包提供的默认 NeDO 预训练权重受上游研究用途限制。发行构建不会把这些权重复制到 `dist/portable` 或发行 ZIP，因此离线发行包默认走现有回退修正。开发服务器或部署环境提供对应权重文件时，NeDO 路径才会启用。
+`nedo-web-sim` 代码按 Apache-2.0 使用，其预训练权重受上游研究用途限制；本发行包不包含这些权重，也不在运行时启用该路径。
 
 ## 离线验收测试（Python Playwright）
 
@@ -105,6 +125,15 @@ NeDO 只处理衣物和身体碰撞。脸部网格、表情 morph 与下巴蒙�
 # 小克真实网格 Node 回归（不经浏览器；用真实 SkinnedMesh 顶点顺序与三角形边）
 # 需要 python3 + Pillow 仅在系统临时目录解码内嵌贴图，测试结束自动删除。
 CLAUDE_VRM_PATH=/path/to/02_Claude_V3.vrm npm run test:claude:mesh
+
+# 其他内置角色纯权重修复验收（真实角色 VRM；AI-Avatars/VRM/ 或 ROLE_VRM_DIR）
+node --test tests/role-limb-repair.test.mjs
+node --test tests/role-skirt-repair.test.mjs
+node --test tests/role-repair-integration.test.mjs   # 与 loadOfficeRole 相同的组合顺序（大臂在绑定姿态修，裙摆在坐姿后修）
+
+# 小克纯权重模块单测与活力动作单测
+node --test tests/claude_weights_only.test.mjs
+npm run test:vitality
 
 # 纯静态离线套件 0（单独选 0 时无需安装 playwright 或浏览器）
 python3 tests/offline_acceptance.py 0
@@ -128,15 +157,15 @@ python3 tests/offline_acceptance.py 0,4,5,6
 - **套件 2**：内存合成 VRM 通用导入、损坏/非 `.vrm` 文件保留当前角色、二次导入释放旧模型、切回小折释放资源、竞态迟到模型释放。
 - **套件 3**：手机竖屏（390×844、360×740）首屏可见、默认小克在岗、顶部按钮与面板不重叠、触屏方向键保留。
 - **套件 4**：原生 `file://` 双击与跨页跳转优先尝试；若浏览器策略禁止 `file://`（如 `ERR_BLOCKED_BY_ADMINISTRATOR`），执行**明确标注的 `set_content` 替代测试**并写入报告 `notes` 与终端横幅；验证试衣间离线运行。
-- **套件 5（小克快速专项）**：验证小克默认加载完成并在 01 打字、首屏与近景位置/手部/朝向/腿脚贴地、面部朝向适合近看；验证小克专用修复报告（发色门控、移除手臂权重、下巴前下方顶点归一到 head 且不再做空间面部权重误伤）；「入座待机 / 打字」切换；小克→小折→小克缓存复用切换（断言内置小克只创建一次）；导入其他合成 VRM 后切回小克并释放自定义资源；小克在岗时导入损坏文件/非 VRM 保留小克不丢失；外网与外部脚本请求为 0。
+- **套件 5（小克快速专项）**：验证小克默认加载完成并在 01 打字、首屏与近景位置/手部/朝向/腿脚贴地、面部朝向适合近看；验证小克纯权重修复报告（发色门控、移除手臂权重、下巴/下唇顶点 Head 权重归一、零几何抬升、零 PBD 位移属性）；「入座待机 / 打字」切换；小克→小折→小克缓存复用切换（断言内置小克只创建一次）；导入其他合成 VRM 后切回小克并释放自定义资源；小克在岗时导入损坏文件/非 VRM 保留小克不丢失；外网与外部脚本请求为 0。
   - 专项截图输出到 `dist/screenshots/`：
     - **`claude-01-first-screen.png`**（小克默认首屏截图，未点击任何按钮）
     - **`claude-01-front-closeup.png`**（小克正面近景截图，能看清脸）
-- **套件 6（小克手机侧视真实网格专项）**：390×844 手机上下文，先导入合成 VRM 验证不挂载小克修正，再切回内置小克；`type` 与 `sit` 两种模式各拍左右侧视（共 4 张），断言所有关键骨点/指尖/鞋底投影在画面内、`assert_claude_seated` 成立、四条指定边长、裙区受约束边比例分布、裙/袖顶点与三角形不穿扶手、左右裙摆覆盖进度与缓存求解开销、零外网请求与零外部脚本。截图输出 `dist/screenshots/claude-mobile-side-{left|right}-{type|sit}.png`。
+- **套件 6（小克手机侧视真实网格专项）**：390×844 手机上下文，先导入合成 VRM 验证不挂载小克修正，再切回内置小克；`type` 与 `sit` 两种模式各拍左右侧视（共 4 张），断言所有关键骨点/指尖/鞋底投影在画面内、`assert_claude_seated` 成立、纯权重修复审计（下巴零几何抬升、表情 morph Head 权重不降低、无 PBD 位移属性、鞋底贴地与指尖落键、IK 闭环误差受控）、零外网请求与零外部脚本。截图输出 `dist/screenshots/claude-mobile-side-{left|right}-{type|sit}.png`。
 
-### 小克坐姿修复边界说明
+### 小克坐姿与权重修复边界说明
 
-内置小克专用坐姿、裙摆放形和发丝权重修复只通过 `charId === 'claude'` 的内部加载路径启用。试衣间（`studio.html` / 离线 `index.html`）和办公室「导入其他本地 VRM」都不调用 `fixBuiltinClaude`、`createClaudePoseRig` 或 `createClaudeSkirtCorrection`，不修改 `src/studio/avatars.ts` 的通用导入逻辑。详细本机测试数据、浏览器环境限制与云端复测步骤见根目录 `CLAUDE-SITFIX-REPORT.md`。
+内置小克专用权重修复（`fixBuiltinClaude` / `claude-rig-weights.ts`）与干净坐姿求解（`createClaudeCleanPose`）只通过 `charId === 'claude'` 的内部加载路径启用。试衣间（`studio.html` / 离线 `index.html`）和办公室「导入其他本地 VRM」都不调用上述模块，不修改 `src/studio/avatars.ts` 的通用导入逻辑。旧的后蒙皮 PBD 裙摆/几何抬升/肩骨位移方案与 `claude-skirt.ts`、`createClaudePoseRig` 已不再挂载（源码保留以兼容历史归档）。其他内置 AI 角色的纯权重修复按角色 ID 白名单在加载时启用（袖口 7 角色、裙摆 5 角色），自定义 VRM 不适用；未列出的角色（DeepSeek、豆包）保持原权重。详细本机测试数据、浏览器环境限制与云端复测步骤见根目录 `CLAUDE-SITFIX-REPORT.md`（历史记录；当前架构以本 README 与 `tests/claude_mesh_regression.mjs` 为准）。
 
 所有套件均拦截并断言 `http/https/ws/wss` 外网请求为 0，并记录断言外部 `script/stylesheet` 资源请求为 0；所有坐姿与 IK 动画断言只针对小折和小克，合成 VRM 仅用于静态导入兼容与状态测试。所有动画与截图等待均按渲染帧计数/状态条件执行，适配可低至 1 FPS 的软件光栅化。
 

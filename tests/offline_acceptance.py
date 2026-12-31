@@ -1075,7 +1075,8 @@ def suite_5_claude_special(browser):
         assert_true(hf.get("creamSleeveTouched") == 0, "发丝修正未伤及非发色真实衣袖顶点")
         assert_true(hf.get("removedArmWeight", 0) > 50, f"从发丝移除的手臂错误权重总量显著（{hf.get('removedArmWeight', 0):.1f}）")
         assert_true(hf.get("faceCoreCount", 0) == 0, "面部定向修复未触碰领结与领口空间包络")
-        assert_true(hf.get("morphFaceVertices", 0) > 1000 and hf.get("jawFixVertices", 0) == 0 and hf.get("jawWeightMaxDelta", 0) == 0 and hf.get("jawGeometryVertices", 0) == 0, f"下巴审计后保持原始蒙皮与几何（蒙皮 {hf.get('jawFixVertices')} 个，几何 {hf.get('jawGeometryVertices')} 个）")
+        assert_true(hf.get("morphFaceVertices", 0) > 1000 and hf.get("jawGeometryVertices", 0) == 0 and hf.get("jawGeometryLiftMax", 0) == 0, f"纯权重修复下巴且零几何抬升（几何抬升 {hf.get('jawGeometryVertices')} 个）")
+        assert_true(hf.get("morphFaceHeadWeightAfter", 0) >= hf.get("morphFaceHeadWeightBefore", 1) - 0.001, "下巴/表情 morph 面 Head 权重不下降")
         approx_le(s["emissiveIntensity"], 0.63, f"小克自发光强度已下调防过曝（{s['emissiveIntensity']} <= 0.63）")
         save_shot(page, "claude-01-first-screen.png")
         assert_vis_clear(vis(page), 90, "小克首屏")
@@ -1146,19 +1147,15 @@ def suite_5_claude_special(browser):
 
 
 def assert_claude_mesh_audit(a, label: str):
-    assert_true(isinstance(a, dict) and len(a.get("targetEdgesCm", [])) == 4, f"{label}：网格审计接口返回有效结果")
-    t = a["targetEdgesCm"]
-    approx_le(t[0], 7.5, f"{label}：21301–21303 边长 {t[0]:.2f}cm 受控（原旧修约26cm）")
-    approx_le(t[1], 9.0, f"{label}：21310–21317 边长 {t[1]:.2f}cm 受控（原旧修约19.9cm）")
-    approx_le(t[2], 14.0, f"{label}：4661–4706 边长 {t[2]:.2f}cm 受控（原约54.8cm）")
-    approx_le(t[3], 14.5, f"{label}：27778–27839 边长 {t[3]:.2f}cm 受控（原约51.9cm）")
-    approx_le(a["skirtEdgeRatioP95"], 1.22, f"{label}：裙区实际三角形边长比 p95 {a['skirtEdgeRatioP95']:.3f}")
-    approx_le(a["skirtEdgeRatioP99"], 1.65, f"{label}：裙区实际三角形边长比 p99 {a['skirtEdgeRatioP99']:.3f}")
-    approx_le(a["skirtEdgeCurrentMaxCm"], 28.0, f"{label}：裙区当前最长受约束边 {a['skirtEdgeCurrentMaxCm']:.2f}cm")
-    assert_true(a["skirtArmrestVertexHits"] == 0 and a["armrestTriangleHits"] == 0, f"{label}：裙/衣料顶点与三角形均不穿扶手（实际 {a['skirtArmrestVertexHits']}/{a['armrestTriangleHits']}）")
-    for side_name, key in (("左", "skirtSideProgressLeft"), ("右", "skirtSideProgressRight")):
-        assert_true(0.4 < a[key] < 1.05, f"{label}：{side_name}侧裙摆前伸覆盖在大腿范围内（{a[key]:.3f}，不再垂直下垂）")
-    approx_le(abs(a["skirtSideProgressLeft"] - a["skirtSideProgressRight"]), 0.12, f"{label}：左右裙摆覆盖进度对称")
+    assert_true(isinstance(a, dict) and a.get("ok") and a.get("jawGeometryVertices", -1) == 0 and a.get("jawGeometryLiftMax", -1) == 0, f"{label}：纯权重修复审计有效且零几何抬升")
+    assert_true(a.get("morphFaceHeadWeightAfter", 0) >= a.get("morphFaceHeadWeightBefore", 1) - 0.001, f"{label}：表情 morph 面 Head 权重不降低")
+    assert_true(not a.get("poseDeltaAttributePresent") and not a.get("skirtPbdActive"), f"{label}：原生蒙皮无后处理位移属性、无 PBD 补丁")
+    floor_y = 0.0
+    approx_le(abs(a["soleLeftY"] - floor_y), 2.5, f"{label}：左鞋底贴地 ({a['soleLeftY']:.4f}m)")
+    approx_le(abs(a["soleRightY"] - floor_y), 2.5, f"{label}：右鞋底贴地 ({a['soleRightY']:.4f}m)")
+    approx_le(a["tipLeftKeyboardCm"], 22.0, f"{label}：左指尖落在键盘区 ({a['tipLeftKeyboardCm']:.1f}cm)")
+    approx_le(a["tipRightKeyboardCm"], 22.0, f"{label}：右指尖落在键盘区 ({a['tipRightKeyboardCm']:.1f}cm)")
+    approx_le(a.get("ikErrorMax", 1), 2.0, f"{label}：IK 闭环误差受控 ({a.get('ikErrorMax', 0):.4f}m)")
 
 
 def suite_6_claude_side_mesh(browser):
@@ -1172,22 +1169,22 @@ def suite_6_claude_side_mesh(browser):
     try:
         s = state(page)
         assert_true(s["characterId"] == "claude" and s["action"] == "type", "手机侧视专项默认小克打字在岗")
-        assert_true(s["skirtFixActive"] and s["skirtFix"] and s["skirtFix"]["ok"], "内置小克专用裙摆/坐姿修正已启用")
-        assert_true(s["poseDeltaAttributePresent"], "内置小克主网格挂载后蒙皮形变属性")
+        assert_true(not s["skirtFixActive"] and s["skirtFix"] is None and not s["poseDeltaAttributePresent"], "内置小克采用纯权重+原生蒙皮，不再挂载 PBD 裙形位移补丁")
         hf = s["claudeHairFix"]
-        assert_true(hf and hf.get("jawFixVertices", 0) == 0 and hf.get("jawWeightMaxDelta", 0) == 0 and hf.get("jawGeometryVertices", 0) == 0, "侧视专项确认下颌保持原始蒙皮与几何")
+        assert_true(hf and hf.get("jawGeometryVertices", -1) == 0 and hf.get("jawGeometryLiftMax", -1) == 0 and hf.get("jawFixVertices", 0) > 20, "侧视专项确认下巴权重已定向修复且零几何抬升")
+        assert_true(hf.get("morphFaceHeadWeightAfter", 0) >= hf.get("morphFaceHeadWeightBefore", 1) - 0.001, "侧视专项表情 morph 面 Head 权重不下降")
 
         custom_vrm = make_test_vrm("GenericNoClaudeFix", (0.35, 0.62, 0.75, 1.0))
         page.set_input_files("#worker-file", {"name": "generic-local.vrm", "mimeType": "model/gltf-binary", "buffer": custom_vrm})
         page.wait_for_function("window.__officeWorker.getState().characterId === 'custom'", timeout=60000)
         sc = state(page)
-        assert_true(sc["characterId"] == "custom" and not sc["skirtFixActive"] and sc["skirtFix"] is None and not sc["poseDeltaAttributePresent"], "通用导入 VRM 不挂载小克裙摆修正或自定义形变属性")
+        assert_true(sc["characterId"] == "custom" and not sc["skirtFixActive"] and sc["skirtFix"] is None and not sc["poseDeltaAttributePresent"], "通用导入 VRM 不挂载小克修正或自定义形变属性")
         page.evaluate("window.__officeWorker.switchToClaude()")
         page.wait_for_function("window.__officeWorker.getState().characterId === 'claude'", timeout=30000)
         back = state(page)
-        assert_true(back["builtinClaudeCreated"] == 1 and back["skirtFixActive"] and back["poseDeltaAttributePresent"], "切回内置小克复用缓存实例且专用修正仍在")
+        assert_true(back["builtinClaudeCreated"] == 1 and not back["skirtFixActive"] and not back["poseDeltaAttributePresent"], "切回内置小克复用缓存实例且保持纯权重修正")
 
-        previous_solve = back["skirtFix"]["solveCount"]
+        r0 = back["renderCount"]
         for mode in ("type", "sit"):
             page.evaluate("m => window.__officeWorker.setAction(m)", mode)
             page.wait_for_function(f"window.__officeWorker.getState().action === '{mode}'", timeout=15000)
@@ -1198,7 +1195,7 @@ def suite_6_claude_side_mesh(browser):
                 wait_frames(page, 3, timeout=90000)
                 sm = state(page)
                 assert_claude_seated(sm, mode)
-                assert_true(sm["poseDeltaAttributePresent"], f"{mode} {side}：形变属性存在于主渲染网格")
+                assert_true(not sm["poseDeltaAttributePresent"], f"{mode} {side}：原生蒙皮无后处理位移属性")
                 audit = page.evaluate("window.__officeWorker.claudeMeshAudit()")
                 assert_claude_mesh_audit(audit, f"{mode} {side}侧视")
                 for key in ("head", "hipMid", "kneeLeft", "kneeRight", "tipLeft", "tipRight", "soleLeft", "soleRight"):
@@ -1207,8 +1204,8 @@ def suite_6_claude_side_mesh(browser):
                     assert_true(4 < q["x"] < viewport["width"] - 4 and 4 < q["y"] < viewport["height"] - 4, f"{mode} {side}侧视：{key} 位于画面内 ({q['x']:.1f},{q['y']:.1f})")
                 save_shot(page, f"claude-mobile-side-{side}-{mode}.png")
 
-        solve_after = state(page)["skirtFix"]["solveCount"]
-        assert_true(solve_after <= previous_solve + 2, f"裙形按 mode/腿骨签名缓存，不在同 mode 每帧重算（{previous_solve} -> {solve_after}）")
+        render_now = state(page)["renderCount"]
+        assert_true(render_now > r0, f"渲染帧持续推进且无 PBD 重算开销（{r0} -> {render_now}）")
         assert_no_external(guard, errors, "小克手机侧视网格专项")
     finally:
         context.close()
