@@ -1,0 +1,301 @@
+{
+  "generatedAt": "2026-12-31T04:42:07.930Z",
+  "vrm": {
+    "path": "/home/agent/codex-workspace/ai-avatars/02_Claude_V3.vrm",
+    "bytes": 22693548,
+    "sha256": "68d45e31d4537fab19872629b2363b9971a7461e77d6a0c432fda4a5ea2a2f0c",
+    "originalFileUnchanged": true
+  },
+  "texture": {
+    "width": 4096,
+    "height": 4096,
+    "sampledVia": "python3 Pillow on VRM embedded image in temp dir (cleaned after test)"
+  },
+  "browserExecuted": false,
+  "modes": {
+    "type": {
+      "passed": true,
+      "hairFix": {
+        "ok": true,
+        "modifiedVertices": 751,
+        "removedArmWeight": 172.93073751451448,
+        "creamSleeveTouched": 0,
+        "emissiveIntensity": 0.62,
+        "faceCoreCount": 0,
+        "faceCoreBefore": 0,
+        "faceCoreAfter": 0,
+        "colorRejectedVertices": 1209,
+        "morphFaceVertices": 1501,
+        "morphFaceHeadWeightBefore": 0.9961633027830893,
+        "morphFaceHeadWeightAfter": 0.9961633027830893,
+        "morphFaceWeightMaxDelta": 0,
+        "jawFixVertices": 0,
+        "jawHeadWeightBefore": 0,
+        "jawHeadWeightAfter": 0,
+        "jawWeightMaxDelta": 0,
+        "jawGeometryVertices": 0,
+        "jawGeometryLiftMax": 0
+      },
+      "skirtReport": {
+        "ok": true,
+        "skirtMobileVertices": 3712,
+        "legSkinWeightModified": 284,
+        "constrainedEdges": 6354,
+        "solveCount": 3,
+        "cacheHits": 23,
+        "lastSolveMs": 5.981185000000551
+      },
+      "samples": [
+        {
+          "time": 0,
+          "targetEdgesCm": [
+            3.659,
+            6.534,
+            10.566,
+            10.397
+          ],
+          "skirtP95Ratio": 1.1391,
+          "skirtP99Ratio": 1.4489,
+          "progress": [
+            0.604,
+            0.596
+          ]
+        },
+        {
+          "time": 0.37,
+          "targetEdgesCm": [
+            3.478,
+            6.603,
+            10.566,
+            10.397
+          ],
+          "skirtP95Ratio": 1.1391,
+          "skirtP99Ratio": 1.4489,
+          "progress": [
+            0.604,
+            0.596
+          ]
+        },
+        {
+          "time": 0.83,
+          "targetEdgesCm": [
+            3.384,
+            6.627,
+            10.566,
+            10.397
+          ],
+          "skirtP95Ratio": 1.1386,
+          "skirtP99Ratio": 1.4489,
+          "progress": [
+            0.604,
+            0.596
+          ]
+        }
+      ],
+      "edgeRegression": [
+        {
+          "time": 0,
+          "allEdgesChecked": 60506,
+          "incP95P99P999MaxCm": [
+            0.127,
+            0.784,
+            2.55,
+            8.866
+          ],
+          "hairModifiedInternalEdges": 941,
+          "hairInternalDeltaP95P99MaxCm": [
+            2.203,
+            4.954,
+            8.866
+          ]
+        },
+        {
+          "time": 0.37,
+          "allEdgesChecked": 60506,
+          "incP95P99P999MaxCm": [
+            0.127,
+            0.781,
+            2.551,
+            9.092
+          ],
+          "hairModifiedInternalEdges": 941,
+          "hairInternalDeltaP95P99MaxCm": [
+            2.097,
+            4.787,
+            9.092
+          ]
+        },
+        {
+          "time": 0.83,
+          "allEdgesChecked": 60506,
+          "incP95P99P999MaxCm": [
+            0.127,
+            0.774,
+            2.532,
+            9.178
+          ],
+          "hairModifiedInternalEdges": 941,
+          "hairInternalDeltaP95P99MaxCm": [
+            2.046,
+            4.677,
+            9.178
+          ]
+        }
+      ],
+      "cacheOrdinaryFrameUpdateMedianMs": 0.507,
+      "cachedTypeOrSitSolveCountStable": true
+    },
+    "sit": {
+      "passed": true,
+      "hairFix": {
+        "ok": true,
+        "modifiedVertices": 751,
+        "removedArmWeight": 172.93073751451448,
+        "creamSleeveTouched": 0,
+        "emissiveIntensity": 0.62,
+        "faceCoreCount": 0,
+        "faceCoreBefore": 0,
+        "faceCoreAfter": 0,
+        "colorRejectedVertices": 1209,
+        "morphFaceVertices": 1501,
+        "morphFaceHeadWeightBefore": 0.9961633027830893,
+        "morphFaceHeadWeightAfter": 0.9961633027830893,
+        "morphFaceWeightMaxDelta": 0,
+        "jawFixVertices": 0,
+        "jawHeadWeightBefore": 0,
+        "jawHeadWeightAfter": 0,
+        "jawWeightMaxDelta": 0,
+        "jawGeometryVertices": 0,
+        "jawGeometryLiftMax": 0
+      },
+      "skirtReport": {
+        "ok": true,
+        "skirtMobileVertices": 3712,
+        "legSkinWeightModified": 284,
+        "constrainedEdges": 6354,
+        "solveCount": 3,
+        "cacheHits": 23,
+        "lastSolveMs": 9.161968000000343
+      },
+      "samples": [
+        {
+          "time": 0,
+          "targetEdgesCm": [
+            4.214,
+            6.133,
+            10.562,
+            10.4
+          ],
+          "skirtP95Ratio": 1.1365,
+          "skirtP99Ratio": 1.4485,
+          "progress": [
+            0.604,
+            0.596
+          ]
+        },
+        {
+          "time": 0.37,
+          "targetEdgesCm": [
+            4.08,
+            6.205,
+            10.562,
+            10.4
+          ],
+          "skirtP95Ratio": 1.1365,
+          "skirtP99Ratio": 1.4485,
+          "progress": [
+            0.604,
+            0.596
+          ]
+        },
+        {
+          "time": 0.83,
+          "targetEdgesCm": [
+            4.007,
+            6.232,
+            10.562,
+            10.4
+          ],
+          "skirtP95Ratio": 1.1365,
+          "skirtP99Ratio": 1.4485,
+          "progress": [
+            0.604,
+            0.596
+          ]
+        }
+      ],
+      "edgeRegression": [
+        {
+          "time": 0,
+          "allEdgesChecked": 60506,
+          "incP95P99P999MaxCm": [
+            0.125,
+            0.765,
+            2.475,
+            7.999
+          ],
+          "hairModifiedInternalEdges": 941,
+          "hairInternalDeltaP95P99MaxCm": [
+            2.248,
+            4.447,
+            7.999
+          ]
+        },
+        {
+          "time": 0.37,
+          "allEdgesChecked": 60506,
+          "incP95P99P999MaxCm": [
+            0.124,
+            0.765,
+            2.503,
+            8.18
+          ],
+          "hairModifiedInternalEdges": 941,
+          "hairInternalDeltaP95P99MaxCm": [
+            2.228,
+            4.63,
+            8.18
+          ]
+        },
+        {
+          "time": 0.83,
+          "allEdgesChecked": 60506,
+          "incP95P99P999MaxCm": [
+            0.125,
+            0.765,
+            2.483,
+            8.295
+          ],
+          "hairModifiedInternalEdges": 941,
+          "hairInternalDeltaP95P99MaxCm": [
+            2.221,
+            4.732,
+            8.295
+          ]
+        }
+      ],
+      "cacheOrdinaryFrameUpdateMedianMs": 0.702,
+      "cachedTypeOrSitSolveCountStable": true
+    }
+  },
+  "cache": {
+    "type": {
+      "medianOrdinaryUpdateMs": 0.507
+    },
+    "sit": {
+      "medianOrdinaryUpdateMs": 0.702
+    }
+  },
+  "genericIsolation": {
+    "passed": true,
+    "defaultProfileMaxDiff": 0,
+    "customDeltaAttributePresent": false
+  },
+  "allPassed": true,
+  "legacyOriginalWeightsTypeBaselineCm": [
+    4.717,
+    6.047,
+    54.758,
+    51.925
+  ]
+}

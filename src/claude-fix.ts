@@ -126,9 +126,9 @@ function writeTopFour(
 }
 
 // Runtime-only repairs for built-in Xiao Ke (original .vrm bytes never modified):
-// - Cap emissive intensity for indoor exposure and repair the lower-jaw skin rows.
-//   The small jaw loop has neck/spine influence in the source rig, which pulls the
-//   chin during the desk lean. Facial morph attributes themselves remain intact.
+// - Cap emissive intensity for indoor exposure. The original lower-jaw geometry
+//   and weights remain unchanged after the read-only face audit. Facial morph
+//   attributes remain intact.
 // - Hair arm-weight transfer requires orange-red texture evidence AND hair spatial
 //   envelope. Geometry alone never authorizes a transfer. Only scalar envelopes are
 //   smoothed on topology; full weight vectors are never cross-averaged.
@@ -259,65 +259,13 @@ export function fixBuiltinClaude(
     morphFace[i] = maxDelta > 0.0008 ? 1 : 0
   }
 
-  // The lowest facial loop carries a small amount of neck and spine weight.
-  // It fits in the bind pose, then gets pulled down when the torso leans over
-  // the desk. First grow a local topology component from morph-backed skin
-  // vertices. This keeps a pale collar/neck island out of the repair even when
-  // its sampled texture color resembles skin.
-  const headInverse = headNode.matrixWorld.clone().invert()
-  const jawRegion = (p: T.Vector3) => p.x > 0.005 && p.x < 0.055 && p.y > 0.02 && p.y < 0.10 && p.z > -0.05 && p.z < 0.02
-  const jawConnected = new Uint8Array(n)
-  const jawQueue: number[] = []
-  for (let i = 0; i < n; i++) {
-    const local = new T.Vector3(restP[i * 3], restP[i * 3 + 1], restP[i * 3 + 2]).applyMatrix4(headInverse)
-    if (faceSkin[i] && morphFace[i] && jawRegion(local)) {
-      jawConnected[i] = 1
-      jawQueue.push(i)
-    }
-  }
-  for (let cursor = 0; cursor < jawQueue.length; cursor++) {
-    const i = jawQueue[cursor]
-    for (const q of adj[i]) {
-      if (jawConnected[q] || !faceSkin[q]) continue
-      const local = new T.Vector3(restP[q * 3], restP[q * 3 + 1], restP[q * 3 + 2]).applyMatrix4(headInverse)
-      if (!jawRegion(local)) continue
-      jawConnected[q] = 1
-      jawQueue.push(q)
-    }
-  }
-  const jawFace = new Uint8Array(n)
+  // Runtime candidate deliberately leaves jaw geometry and original weights intact.
+  // The read-only audit found the actual lower-jaw surface to be Head-only.
+  // Do not rewrite this region here.
   let jawFixVertices = 0
   let jawBeforeSum = 0
   let jawGeometryVertices = 0
   let jawGeometryLiftMax = 0
-  for (let i = 0; i < n; i++) {
-    const local = new T.Vector3(restP[i * 3], restP[i * 3 + 1], restP[i * 3 + 2]).applyMatrix4(headInverse)
-    const lowerJaw = jawConnected[i] && !morphFace[i] && local.y > 0.035 && local.y < 0.075 && W[i * nb + headSlot] < 0.95
-    if (!lowerJaw) continue
-    const headWeight = W[i * nb + headSlot]
-    if (headWeight < 0.95) {
-      jawFace[i] = 1
-      jawFixVertices++
-      jawBeforeSum += headWeight
-    }
-  }
-
-  // The confirmed non-morph chin points also form the visible tip. Apply a
-  // small upward correction only to that confirmed set, leaving the rest of
-  // the face and all morph vertices untouched.
-  const meshInverse = mesh.matrixWorld.clone().invert()
-  for (let i = 0; i < n; i++) {
-    if (!jawFace[i]) continue
-    const local = new T.Vector3(restP[i * 3], restP[i * 3 + 1], restP[i * 3 + 2]).applyMatrix4(headInverse)
-    if (local.y < 0.035 || local.y > 0.075 || local.z > 0.01) continue
-    const lift = 0.008 * (1 - smoothstep(0.050, 0.075, local.y))
-    if (lift <= 1e-6) continue
-    local.y += lift
-    const corrected = local.applyMatrix4(headNode.matrixWorld).applyMatrix4(meshInverse)
-    posAttr.setXYZ(i, corrected.x, corrected.y, corrected.z)
-    jawGeometryVertices++
-    jawGeometryLiftMax = Math.max(jawGeometryLiftMax, lift)
-  }
 
   const weightDistance = (a: number, b: number) => {
     let d = 0
@@ -391,22 +339,7 @@ export function fixBuiltinClaude(
   const WT = new Float32Array(W)
   let jawHeadDeltaMax = 0
   let jawAfterSum = 0
-  for (let i = 0; i < n; i++) {
-    if (!jawFace[i]) continue
-    const base = i * nb
-    const before = WT[base + headSlot]
-    let moved = 0
-    const retained = 0.0
-    for (let s = 0; s < nb; s++) {
-      if (s === headSlot) continue
-      const shift = WT[base + s] * (1 - retained)
-      WT[base + s] -= shift
-      moved += shift
-    }
-    WT[base + headSlot] = before + moved
-    jawAfterSum += WT[base + headSlot]
-    jawHeadDeltaMax = Math.max(jawHeadDeltaMax, Math.abs(WT[base + headSlot] - before))
-  }
+
   const remRaw = new Float32Array(n)
   for (let i = 0; i < n; i++) remRaw[i] = smoothstep(0.04, 0.6, hairEnv[i]) * 0.96
   let remField = remRaw

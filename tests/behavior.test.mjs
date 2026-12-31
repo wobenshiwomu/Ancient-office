@@ -5,6 +5,11 @@ import {
   BehaviorStateMachine,
   createBehaviorMachine,
 } from '../src/behavior.ts'
+import {
+  GEMINI_CAT_DEMO_MODEL,
+  GEMINI_CAT_DEMO_ROLE,
+  createGeminiCatBehaviorDemo,
+} from '../src/gemini-behavior-demo.ts'
 
 assert.deepEqual([...BEHAVIOR_STATES], [
   'idle', 'thinking', 'working', 'searching', 'waiting',
@@ -81,5 +86,13 @@ assert.equal(DEFAULT_ACTIONS.error, 'error')
 // Time is monotonic, and invalid events are rejected at the queue boundary.
 assert.throws(() => actionMachine.advance(99), /backwards/)
 assert.throws(() => actionMachine.enqueue({ type: '' }), /non-empty/)
+
+// The Gemini cat adapter is intentionally a thin, model-host-facing wrapper.
+const gemini = createGeminiCatBehaviorDemo()
+assert.equal(gemini.role, GEMINI_CAT_DEMO_ROLE)
+assert.equal(gemini.modelPath, GEMINI_CAT_DEMO_MODEL)
+gemini.send('work')
+assert.equal(gemini.update(250).state, 'working')
+assert.equal(gemini.snapshot().action, 'work')
 
 console.log('behavior state machine tests passed')
