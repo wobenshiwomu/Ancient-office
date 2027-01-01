@@ -16,6 +16,18 @@ export type Avatar = {
   syncBones?: () => void
   /** Reset normalized bones to canonical VRM rest pose and standing floor alignment. */
   resetRest?: () => void
+  /** When true, update() only syncs humanoid/expression (vrm.update(0)); caller invokes updateSprings(dt) after final pose. */
+  manualSpring?: boolean
+  /** Fixed-substep spring integration; called once per frame after final pose and matrix update. */
+  updateSprings?: (dt: number) => void
+  /** Explicitly reset spring bones to rest state (never called automatically on action switches). */
+  resetSprings?: () => void
+  /** Programmatic spring master switch (default true). Set false to park spring bones at bind rest for pure static LBS weights. */
+  springEnabled?: boolean
+  /** Programmatic spring time-scale multiplier (default 1; 0 disables stepping like springEnabled=false). */
+  springScale?: number
+  /** Optional chair-back collider anchor control (used by models with a GemChairRig node). */
+  setChairCollider?: (active: boolean, worldPos?: T.Vector3, worldQuat?: T.Quaternion) => void
 }
 
 /**
@@ -118,6 +130,10 @@ export async function openVRM(file: File): Promise<Avatar> {
   root.scale.setScalar(ratio)
   const standingBaseY = -rawSoleY * ratio
   const hipY = pos('hips').y
+  root.updateMatrixWorld(true)
+  // _VRMSpringBoneLoaderPlugin calls setInitState before GLTFLoader's scene.updateMatrixWorld();
+  // re-initialize at canonical rest with fresh world matrices so initial tails sit on bind positions.
+  vrm.springBoneManager?.setInitState()
   const sideX = Math.sign(pos('leftHand').x - pos('rightHand').x) || 1
   const spring = vrm.springBoneManager
   const direction = new T.Vector3(),
@@ -129,8 +145,10 @@ export async function openVRM(file: File): Promise<Avatar> {
     direction.set(x, y, z).normalize().applyQuaternion(parentInverse)
     node.quaternion.setFromUnitVectors(rest.set(sign, 0, 0), direction)
   }
-  let lastAction = '',
-    dynamic = true
+  const SPRING_SUB_DT = 1 / 60
+  let springAcc = 0
+  let springsParked = false
+  let chairNodeCache: T.Object3D | null | undefined
   const update: Avatar['update'] = (t, action, expr, physics, dt) => {
     const actionKey = String(action ?? '').trim().toLowerCase()
     const walking = actionKey === 'walk' || actionKey === 'walking',
@@ -206,15 +224,63 @@ export async function openVRM(file: File): Promise<Avatar> {
     // for the pose solver. A second human.update() here was redundant and made
     // the head/neck order harder to audit.
     root.updateMatrixWorld(true)
-    if (lastAction !== actionKey || dynamic !== physics) spring?.reset()
-    dynamic = physics
-    lastAction = actionKey
-    vrm.update(physics ? Math.min(dt, 0.033) : 0)
+    // Never reset springs on action or physics-toggle changes: hair keeps momentum across poses.
+    // With manualSpring, springs are stepped once per frame via updateSprings after the final pose.
+    vrm.update(av.manualSpring ? 0 : physics ? Math.min(dt, 0.033) : 0)
     root.updateMatrixWorld(true)
   }
-  return {
+  const updateSprings = (dt: number) => {
+    if (!av.manualSpring) return
+    const springScale = av.springScale ?? 1
+    if (av.springEnabled === false || springScale <= 0 || !spring) {
+      if (spring && !springsParked) {
+        springsParked = true
+        springAcc = 0
+        spring.reset()
+        root.updateMatrixWorld(true)
+      }
+      return
+    }
+    springsParked = false
+    if (!(dt > 0)) return
+    springAcc = Math.min(springAcc + Math.min(dt, 0.1) * springScale, SPRING_SUB_DT * 6)
+    let steps = 0
+    root.updateMatrixWorld(true)
+    while (springAcc >= SPRING_SUB_DT - 1e-7 && steps < 4) {
+      spring.update(SPRING_SUB_DT)
+      springAcc -= SPRING_SUB_DT
+      steps++
+    }
+    if (springAcc > SPRING_SUB_DT * 2) springAcc = SPRING_SUB_DT
+    root.updateMatrixWorld(true)
+  }
+  const setChairCollider = (active: boolean, worldPos?: T.Vector3, worldQuat?: T.Quaternion) => {
+    if (chairNodeCache === undefined) chairNodeCache = vrm.scene.getObjectByName('GemChairRig') ?? null
+    const cn = chairNodeCache
+    if (!cn) return
+    if (!active || !worldPos) {
+      cn.position.set(0, -20, 0)
+      cn.updateMatrixWorld(true)
+      return
+    }
+    vrm.scene.updateMatrixWorld(true)
+    const localP = cn.parent ? cn.parent.worldToLocal(worldPos.clone()) : worldPos.clone()
+    cn.position.copy(localP)
+    if (worldQuat) {
+      const pq = cn.parent ? cn.parent.getWorldQuaternion(new T.Quaternion()).invert() : new T.Quaternion()
+      cn.quaternion.copy(pq.multiply(worldQuat))
+    }
+    cn.updateMatrixWorld(true)
+  }
+  const av: Avatar = {
     root,
     update,
+    manualSpring: false,
+    springEnabled: true,
+    springScale: 1,
+    updateSprings,
+    resetSprings: () => { spring?.reset() },
+    setChairCollider,
     motionProfile: motionProfile.id,
     springCount: spring?.joints.size ?? 0,
     version: String(vrm.meta.metaVersion).startsWith('1') ? 'VRM 1.0' : 'VRM 0.x',
@@ -246,6 +312,7 @@ export async function openVRM(file: File): Promise<Avatar> {
       root.updateMatrixWorld(true)
     },
   }
+  return av
 }
 
 export function modelInfo(root: T.Object3D) {

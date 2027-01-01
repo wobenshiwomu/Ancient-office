@@ -12,6 +12,7 @@ import { fixBuiltinClaude, createClaudeTextureSampler, type ClaudeFixReport } fr
 import { repairRoleLimb, type RoleLimbRepairReport } from './role-limb-repair'
 import { repairRoleSkirt, type RoleSkirtRepairReport } from './role-skirt-repair'
 import { repairGeminiBody, type GeminiBodyRepairReport } from './gemini-body-repair'
+import { patchGeminiSpringGlb } from './gemini-secondary-rig'
 import type { ClaudeSkirtCorrection } from './claude-skirt'
 import type { NedoClothDriver } from './nedo-cloth'
 import { createOfficeNavigation } from './navigation'
@@ -335,6 +336,50 @@ let workerTime = 0
 let lastStats: PoseStats | null = null
 let importTicket = 0
 
+let geminiChairBlend = 0
+
+function updateGeminiChairCollider(seated: boolean, dt: number) {
+  const av = current.avatar
+  if (!av.setChairCollider) return
+  const target = seated ? 1 : 0
+  if (dt > 0) geminiChairBlend += (target - geminiChairBlend) * Math.min(1, dt * 6)
+  if (geminiChairBlend < 0.02) {
+    geminiChairBlend = Math.max(0, geminiChairBlend)
+    if (target === 0) { geminiChairBlend = 0; av.setChairCollider(false); return }
+  }
+  const seatA = workerAnchor.seatAnchor
+  const fwd = workerStation.forward.clone().setY(0).normalize()
+  const lat = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), fwd).normalize()
+  // Backrest pad front sits ~0.17 m behind seatAnchor; horizontal capsules have radius 0.105 m -> axis at 0.275 m.
+  const extraBack = (1 - geminiChairBlend) * 0.25
+  const worldPos = seatA.clone().addScaledVector(fwd, -(0.275 + extraBack))
+  worldPos.y = workerAnchor.seatTopY + 0.15
+  const zAxis = fwd.clone()
+  const xAxis = lat.clone()
+  const yAxis = new T.Vector3().crossVectors(zAxis, xAxis).normalize()
+  if (yAxis.y < 0) { xAxis.negate(); yAxis.crossVectors(zAxis, xAxis).normalize() }
+  const worldQuat = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(xAxis, yAxis, zAxis))
+  av.setChairCollider(geminiChairBlend > 0.02 || target === 1, worldPos, worldQuat)
+}
+
+function updateGeminiSpringsAfterPose(dt: number) {
+  const av = current.avatar
+  // Only Gemini uses manual post-IK spring stepping; other roles already step inside av.update().
+  if (!av.updateSprings || current.charId !== 'gemini' || !av.manualSpring) return
+  if (current.charId === 'gemini') {
+    let seated: boolean
+    if (vitalityActive) {
+      const snap = vitalityDirector.getSnapshot()
+      seated = !!snap.atDesk && (snap.standWeight ?? 0) < 0.25
+    } else {
+      seated = workerMode === 'type' || workerMode === 'sit'
+    }
+    updateGeminiChairCollider(seated, dt)
+  }
+  av.root.updateMatrixWorld(true)
+  av.updateSprings(dt)
+}
+
 function updateWorkerPose(dt: number) {
   workerTime += Math.max(0, Math.min(dt, 0.1))
   if (vitalityActive && current.kind === 'vrm') {
@@ -359,6 +404,7 @@ function updateWorkerPose(dt: number) {
       lastVitalityStatusText = snap.statusText
       setWorkerStatus(snap.statusText)
     }
+    updateGeminiSpringsAfterPose(dt)
     return
   }
   current.avatar.update(workerTime, workerMode, 'neutral', true, dt)
@@ -368,11 +414,13 @@ function updateWorkerPose(dt: number) {
     // locomotion and gestures so the avatar motion profile remains visible.
     resetClaudeBakedSkirt(current.avatar.root)
     lastStats = null
+    updateGeminiSpringsAfterPose(dt)
     return
   }
   lastStats = current.pose.apply(workerTime, poseMode, workerAnchor)
   current.skirtFix?.apply(poseMode, lastStats, workerAnchor)
   current.nedoCloth?.apply(dt, poseMode, lastStats, workerAnchor)
+  updateGeminiSpringsAfterPose(dt)
 }
 
 scene.add(current.avatar.root)
@@ -795,10 +843,13 @@ async function loadOfficeRole(id: GenericRoleId): Promise<ActiveWorker> {
     }
   }
   if (!response) throw new Error(`角色模型请求失败（${failures.join('；')}）：${definition.label}`)
-  const bytes = await response.arrayBuffer()
+  const rawBytes = await response.arrayBuffer()
+  const bytes = id === 'gemini' ? patchGeminiSpringGlb(rawBytes) : rawBytes
   const avatar = await openVRM(new File([bytes], definition.file, { type: 'model/gltf-binary' }))
   lifecycle.vrmCreated++
   if (id === 'gemini') {
+    avatar.manualSpring = true
+    geminiChairBlend = 1
     // Gemini baked shell uses opaque continuous geometry with DoubleSide flagged: enable backface culling
     // on main body material to avoid shading internal backfaces (verified pixel-identical on hair/skirt/body).
     avatar.root.traverse(obj => {
