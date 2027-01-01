@@ -45,6 +45,12 @@ export type DeskAnchor = {
 export type DeskPoseOptions = {
   /** 'claude' is only passed for the built-in Xiao Ke, never for imported/custom rigs. */
   profile?: 'default' | 'claude'
+  /** Optional cap on adaptive torso forward lean (rad). Default preserves original candidates up to 0.76 (claude) / 0.48 (others). */
+  maxExtraLean?: number
+  /** Optional gaze y component for typing head direction. Default -0.03. */
+  gazeVyType?: number
+  /** Optional gaze y component for sitting head direction. Default -0.02. */
+  gazeVySit?: number
 }
 
 export type PoseStats = {
@@ -357,9 +363,13 @@ export function createDeskPose(rig: PoseRig, options: DeskPoseOptions = {}) {
     if (spine) {
       const piv = spine.getWorldPosition(new T.Vector3())
       const threshold = isClaude ? (seatedMode === 'type' ? 0.88 : 0.91) : (seatedMode === 'type' ? 0.88 : 0.91)
-      const candidates = isClaude
+      const baseCandidates = isClaude
         ? [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.76]
         : [0, 0.06, 0.12, 0.18, 0.24, 0.3, 0.36, 0.42, 0.48]
+      const cap = options.maxExtraLean
+      const candidates = cap !== undefined && Number.isFinite(cap)
+        ? (() => { const f = baseCandidates.filter(v => v <= cap + 1e-6); if (!f.length || f[f.length - 1] < Math.min(cap, 0.76) - 1e-6) f.push(Math.max(0, Math.min(cap, isClaude ? 0.76 : 0.48))); return f })()
+        : baseCandidates
       for (const ex of candidates) {
         extraLean = ex
         let maxRatio = 0
@@ -395,7 +405,7 @@ export function createDeskPose(rig: PoseRig, options: DeskPoseOptions = {}) {
       // Keep Xiao Ke's eyes on the monitor with a light downward pitch. The
       // previous -0.14 type pose compressed the upper face in close views even
       // though the static VRM mesh and morph weights were correct.
-      const vy = seatedMode === 'type' ? -0.03 : -0.02
+      const vy = seatedMode === 'type' ? (options.gazeVyType ?? -0.03) : (options.gazeVySit ?? -0.02)
       const desired = new T.Vector3(horiz.x, vy, horiz.z).normalize()
       const headQ = headBone.getWorldQuaternion(new T.Quaternion())
       const curFace = new T.Vector3(0, 0, 1).applyQuaternion(headQ).normalize()

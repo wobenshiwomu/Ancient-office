@@ -14,6 +14,8 @@ export type Avatar = {
   humanBone?: (name: VRMHumanBoneName) => T.Object3D | null
   rawBone?: (name: VRMHumanBoneName) => T.Object3D | null
   syncBones?: () => void
+  /** Reset normalized bones to canonical VRM rest pose and standing floor alignment. */
+  resetRest?: () => void
 }
 
 /**
@@ -233,6 +235,13 @@ export async function openVRM(file: File): Promise<Avatar> {
       }
     },
     syncBones: () => {
+      human.update()
+      root.updateMatrixWorld(true)
+    },
+    resetRest: () => {
+      human.resetNormalizedPose()
+      root.position.y = standingBaseY
+      root.rotation.set(0, root.rotation.y, 0)
       human.update()
       root.updateMatrixWorld(true)
     },

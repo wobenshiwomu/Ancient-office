@@ -11,12 +11,16 @@ import { createClaudeCleanPose, resetClaudeBakedSkirt } from './claude-pose'
 import { fixBuiltinClaude, createClaudeTextureSampler, type ClaudeFixReport } from './claude-fix'
 import { repairRoleLimb, type RoleLimbRepairReport } from './role-limb-repair'
 import { repairRoleSkirt, type RoleSkirtRepairReport } from './role-skirt-repair'
+import { repairGeminiBody, type GeminiBodyRepairReport } from './gemini-body-repair'
 import type { ClaudeSkirtCorrection } from './claude-skirt'
 import type { NedoClothDriver } from './nedo-cloth'
 import { createOfficeNavigation } from './navigation'
 import type { NavigationPoint } from './navigation'
 import { VitalityDirector, type VitalityDestination, type VitalityMode } from './vitality/director'
 import { VitalityAvatarDriver } from './vitality/avatar-driver'
+import { NavOverlay } from './vitality/nav-overlay'
+import { WalkFollowCamera } from './vitality/follow-camera'
+import { tuneOfficeShadowCasters, AdaptivePixelRatio } from './render-perf'
 
 const byId = (name: string) => document.getElementById(name)!
 const canvas = byId('view') as HTMLCanvasElement
@@ -58,6 +62,7 @@ if (software) {
   })
 }
 const batchReport = batchFurniture(scene)
+const shadowTuneReport = tuneOfficeShadowCasters(scene, 1536)
 
 // ---------------------------------------------------------------------------
 // Workstation 01 (id=0) resident: original sample Xiao Zhe + generic local VRM.
@@ -132,6 +137,22 @@ const vitalityDestinations: readonly VitalityDestination[] = [
     { clipId: 'cheer', duration: 2.6 },
     { clipId: 'raiseHand', duration: 3.6, loopWindow: [1.2, 4.2], waveAmp: .2 },
   ]),
+  makeDestination('meeting', '会议室', 5.6, -2.5, 6.8, -8.2, [
+    { clipId: 'thinkLook', duration: 3.8, loopWindow: [0, 3.2] as const },
+    { clipId: 'nod', duration: 1.8 },
+  ]),
+  makeDestination('shelf', '北侧书柜', -2.2, -7.4, -2.2, -8.6, [
+    { clipId: 'thinkLook', duration: 3.8, loopWindow: [0, 3.2] as const },
+    { clipId: 'headTilt', duration: 3.2 },
+  ]),
+  makeDestination('buddy', '邻座串门', -3.3, -0.25, -3.88, 2.5, [
+    { clipId: 'raiseHand', duration: 3.8, loopWindow: [1.2, 3.5] as const, waveAmp: .22 },
+    { clipId: 'thinkLook', duration: 3.2, loopWindow: [0, 3.0] as const },
+  ]),
+  makeDestination('center', '中庭过道', 0.2, -0.35, -4.4, 0.75, [
+    { clipId: 'thinkLook', duration: 3.6, loopWindow: [0, 3.2] as const },
+    { clipId: 'stretch', duration: 4.2, loopWindow: [0.6, 4.2] as const },
+  ]),
 ]
 const officeNavigation = createOfficeNavigation({
   bounds: { minX: -8.92, maxX: 9.02, minZ: -8.46, maxZ: 8.22 },
@@ -149,13 +170,39 @@ const vitalityDirector = new VitalityDirector({
   seed: 20261231,
   autoVitality: false,
   isWalkable: floorWalkable,
+  seatLateral: { x: seatFwdH.z, z: -seatFwdH.x },
+  aisleOffset: .68,
 })
 const vitalityDriver = new VitalityAvatarDriver()
 let vitalityActive = false
 let lastVitalityStatusText = ''
 
+const navOverlay = new NavOverlay(scene, {
+  bounds: { minX: -8.92, maxX: 9.02, minZ: -8.46, maxZ: 8.22 },
+  obstacles,
+  isWalkable: floorWalkable,
+  cellSize: .25,
+})
+const isFollowCameraClear = (x: number, y: number, z: number) => {
+  if (x < -8.85 || x > 9.0 || z < -8.35 || z > 8.15 || y < 1.56 || y > 3.05) return false
+  if (Math.abs(z - -1.73) < .28 && x > 3.85 && x < 9.4) {
+    const inDoor = x > 4.96 && x < 6.25
+    if (!inDoor) return false
+  }
+  if (Math.abs(x - 4.17) < .28 && z > -8.85 && z < -1.65) return false
+  return true
+}
+const followCam = new WalkFollowCamera({ isCameraClear: isFollowCameraClear, distance: 3.3, height: 1.86 })
+let navFollowEnabled = true
+let navClickMove = false
+let navShowPath = true
+let navShowGrid = false
+let activeNavDestId = ''
+
 function resetVitalityToSeat() {
   vitalityActive = false
+  activeNavDestId = ''
+  followCam.reset()
   vitalityDriver.reset()
   vitalityDirector.resetImmediateToSeat('type')
   lastVitalityStatusText = ''
@@ -217,7 +264,7 @@ type ActiveWorker = {
   label: string
   versionLabel: string
   /** Pure skin-weight repairs applied to built-in AI roles (custom VRMs never get these). */
-  roleRepair?: { limb: RoleLimbRepairReport | null; skirt: RoleSkirtRepairReport | null }
+  roleRepair?: { limb: RoleLimbRepairReport | null; skirt: RoleSkirtRepairReport | null; body?: GeminiBodyRepairReport | null }
   skirtFix?: ClaudeSkirtCorrection
   nedoCloth?: NedoClothDriver
 }
@@ -348,10 +395,16 @@ function updateWorkerUI() {
   byId('action-sit').setAttribute('aria-pressed', String(workerMode === 'sit'))
   byId('action-type').setAttribute('aria-pressed', String(workerMode === 'type'))
   const actionSelect = document.getElementById('worker-action') as HTMLSelectElement | null
-  if (actionSelect) actionSelect.value = workerMode
+  if (actionSelect) {
+    const hasOpt = Array.from(actionSelect.options).some(o => o.value === workerMode)
+    actionSelect.value = hasOpt ? workerMode : 'type'
+    document.getElementById('vit-think')?.setAttribute('aria-pressed', String(workerMode === 'think'))
+    document.getElementById('vit-raise')?.setAttribute('aria-pressed', String(workerMode === 'raise'))
+  }
   document.getElementById('vit-auto')?.setAttribute('aria-pressed', String(vitalityDirector.getSnapshot().autoVitality))
   byId('worker-claude').setAttribute('aria-pressed', String(current.charId === 'claude'))
   byId('worker-demo').setAttribute('aria-pressed', String(current.charId === 'sample'))
+  document.getElementById('worker-gemini')?.setAttribute('aria-pressed', String(current.charId === 'gemini'))
   const roleSelect = document.getElementById('worker-role') as HTMLSelectElement | null
   if (roleSelect) roleSelect.value = current.charId === 'custom' ? '' : current.charId
 }
@@ -361,6 +414,114 @@ function setWorkerStatus(text: string, isError = false) {
   el.textContent = text
   el.classList.toggle('error', isError)
 }
+
+
+function setNavCheckbox(id: string, value: boolean) {
+  const el = document.getElementById(id) as HTMLInputElement | null
+  if (el) el.checked = value
+}
+
+let navDestBtnCache: HTMLButtonElement[] | null = null
+function syncNavButtons() {
+  if (!navDestBtnCache) navDestBtnCache = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-nav-dest]'))
+  for (const btn of navDestBtnCache) {
+    const id = btn.dataset.navDest ?? ''
+    const on = activeNavDestId && (id === activeNavDestId || (id === 'random' && activeNavDestId === 'random'))
+    const val = String(!!on && vitalityActive && !vitalityDirector.atDesk)
+    if (btn.getAttribute('aria-pressed') !== val) btn.setAttribute('aria-pressed', val)
+  }
+}
+
+function triggerNavDestination(destId?: string): boolean {
+  if (current.kind !== 'vrm') {
+    setWorkerStatus('正在切换到 Gemini 猫猫以进行寻路走动…')
+    void switchToOfficeRole('gemini').then(() => { if (current.kind === 'vrm') triggerNavDestination(destId) })
+    return true
+  }
+  const explicitId = destId && destId !== 'random' ? destId : undefined
+  const ok = vitalityDirector.triggerStroll(explicitId)
+  if (!ok) {
+    setWorkerStatus('该目的地当前不可达，角色保持原动作。', true)
+    return false
+  }
+  vitalityActive = true
+  activeNavDestId = destId || 'random'
+  workerMode = 'stroll'
+  updateWorkerUI()
+  syncNavButtons()
+  openWorkerPanel()
+  setWorkerStatus(vitalityDirector.getSnapshot().statusText)
+  return true
+}
+
+function walkCharacterTo(target: NavigationPoint): boolean {
+  if (current.kind !== 'vrm') {
+    void switchToOfficeRole('gemini').then(() => { if (current.kind === 'vrm') walkCharacterTo(target) })
+    return true
+  }
+  const ok = vitalityDirector.walkToPoint(target, { label: '指定地点', stay: true })
+  if (!ok) {
+    navOverlay.flashAt(target, false, workerTime)
+    setWorkerStatus('该点暂时无法规划路径（可能被障碍封住），角色保持当前动作。', true)
+    return false
+  }
+  vitalityActive = true
+  activeNavDestId = 'walkto'
+  workerMode = 'stroll'
+  navOverlay.flashAt(target, true, workerTime)
+  updateWorkerUI()
+  syncNavButtons()
+  setWorkerStatus(`正在寻路前往 (${target.x.toFixed(1)}, ${target.z.toFixed(1)})…`)
+  return true
+}
+
+function floorWalkFromScreen(clientX: number, clientY: number): boolean {
+  const ray = computeCameraRay(clientX, clientY)
+  if (!ray.valid || Math.abs(ray.dir.y) < 1e-4) return false
+  const t = (workerAnchor.floorY - ray.origin.y) / ray.dir.y
+  if (t <= 0.1 || t > 50) return false
+  const hit = ray.origin.clone().addScaledVector(ray.dir, t)
+  const p = { x: hit.x, z: hit.z }
+  if (!floorWalkable(p.x, p.z)) {
+    navOverlay.flashAt(p, false, workerTime)
+    setWorkerStatus('点击处位于桌椅/墙体障碍内，请点选可通行的地面。', true)
+    return true
+  }
+  walkCharacterTo(p)
+  return true
+}
+
+const navDestButtons = document.querySelectorAll<HTMLButtonElement>('[data-nav-dest]')
+navDestButtons.forEach(btn => {
+  btn.onclick = () => {
+    const id = btn.dataset.navDest || 'random'
+    triggerNavDestination(id)
+  }
+})
+document.getElementById('worker-gemini')?.addEventListener('click', () => { void switchToOfficeRole('gemini') })
+
+const navFollowInput = document.getElementById('nav-follow') as HTMLInputElement | null
+navFollowInput?.addEventListener('change', () => {
+  navFollowEnabled = !!navFollowInput.checked
+  if (!navFollowEnabled) followCam.reset()
+})
+const navClickInput = document.getElementById('nav-click-move') as HTMLInputElement | null
+navClickInput?.addEventListener('change', () => {
+  navClickMove = !!navClickInput.checked
+  canvas.style.cursor = navClickMove ? 'crosshair' : ''
+  if (navClickMove) setWorkerStatus('已开启「点地移动」：点击任意可通行地面，角色会用 A* 走过去。')
+})
+const navPathInput = document.getElementById('nav-show-path') as HTMLInputElement | null
+navPathInput?.addEventListener('change', () => {
+  navShowPath = !!navPathInput.checked
+  navOverlay.setShowPath(navShowPath)
+})
+const navGridInput = document.getElementById('nav-grid-debug') as HTMLInputElement | null
+navGridInput?.addEventListener('change', () => {
+  navShowGrid = !!navGridInput.checked
+  navOverlay.setShowGrid(navShowGrid)
+})
+
 
 function setWorkerAction(mode: WorkerMode) {
   if (VITALITY_UI_MODES.has(mode)) {
@@ -392,6 +553,7 @@ function setWorkerAction(mode: WorkerMode) {
   }
   // Legacy actions (including 'type' and 'sit') run their original code path untouched.
   vitalityActive = false
+  activeNavDestId = ''
   vitalityDriver.reset()
   vitalityDirector.resetImmediateToSeat(mode === 'sit' ? 'sit' : 'type')
   lastVitalityStatusText = ''
@@ -564,7 +726,11 @@ function buildVrmWorker(av: Avatar, label: string, charId: 'claude' | GenericRol
         if (av.syncBones) av.syncBones()
         else av.root.updateMatrixWorld(true)
       },
-    })
+    }, charId === 'gemini'
+      // Gemini 坐姿：限制上身额外前倾避免胸骨大幅前倾（原默认上限 0.48 rad=27.5° 会把带胸骨权重的下巴拽长；
+      // 实测 maxExtraLean=0.10 手腕 IK 误差仍为 0mm，配平滑下巴权重保持原有圆润脸型）。其他角色保持原参数。
+      ? { maxExtraLean: 0.10, gazeVyType: -0.06, gazeVySit: -0.04 }
+      : undefined)
   return {
     kind: 'vrm',
     charId,
@@ -632,30 +798,52 @@ async function loadOfficeRole(id: GenericRoleId): Promise<ActiveWorker> {
   const bytes = await response.arrayBuffer()
   const avatar = await openVRM(new File([bytes], definition.file, { type: 'model/gltf-binary' }))
   lifecycle.vrmCreated++
+  if (id === 'gemini') {
+    // Gemini baked shell uses opaque continuous geometry with DoubleSide flagged: enable backface culling
+    // on main body material to avoid shading internal backfaces (verified pixel-identical on hair/skirt/body).
+    avatar.root.traverse(obj => {
+      const m = obj as T.Mesh
+      if (!m.isMesh || m.name === 'Mouth interior') return
+      const mats = Array.isArray(m.material) ? m.material : [m.material]
+      mats.forEach(mt => {
+        if (mt.side === T.DoubleSide) { mt.side = T.FrontSide; mt.needsUpdate = true }
+      })
+    })
+  }
   customAvatars.add(avatar)
   let worker: ActiveWorker
   try {
-    // Limb/cuff repair matches bind-space geometry against raw-bone REST positions, so it must
-    // run before the desk pose is applied (fresh openVRM is in the default bind/T-pose).
+    // Gemini 猫猫原模型袖口/裙摆/膝部本身很干净，旧通用 repairRoleLimb/repairRoleSkirt 反而会在
+    // 袖口与腰臀布料制造尖刺、在膝周拉起蕾丝碎片。对 Gemini 仅应用最小下巴纯权重修复
+    //（约 921 个顶点，只归一 chin/jaw 混入胸/颈的权重），跳过旧的两个运行时补丁。
     let limbReport: RoleLimbRepairReport | null = null
-    try {
-      limbReport = repairRoleLimb(id, avatar)
-    } catch (error) {
-      console.warn('角色大臂/袖口权重修复失败，保留原始权重：', error)
+    let skirtReport: RoleSkirtRepairReport | null = null
+    let bodyReport: GeminiBodyRepairReport | null = null
+    if (id === 'gemini') {
+      try {
+        bodyReport = repairGeminiBody('gemini', avatar)
+      } catch (error) {
+        console.warn('Gemini 下巴纯权重修复失败，保留原始权重：', error)
+      }
+    } else {
+      try {
+        limbReport = repairRoleLimb(id, avatar)
+      } catch (error) {
+        console.warn('角色大臂/袖口权重修复失败，保留原始权重：', error)
+      }
     }
     worker = buildVrmWorker(avatar, definition.label, id, `${avatar.version ?? 'VRM'} · ${avatar.motionProfile ?? 'default'}`)
     avatar.update(workerTime, workerMode, 'neutral', false, 0)
     const stats = worker.pose.apply(workerTime, deskModeFor(workerMode) ?? 'sit', workerAnchor)
     if (!Number.isFinite(stats.hipMid.y) || !Number.isFinite(stats.head.y) || stats.hipMid.lengthSq() === 0) throw new Error('pose')
-    // Skirt/lower-body repair classifies vertices in bind space but reports before/after stretch
-    // on the current pose, so it runs after the desk pose (limb repair does not touch this domain).
-    let skirtReport: RoleSkirtRepairReport | null = null
-    try {
-      skirtReport = repairRoleSkirt(id, avatar)
-    } catch (error) {
-      console.warn('角色裙摆/下体权重修复失败，保留原始权重：', error)
+    if (id !== 'gemini') {
+      try {
+        skirtReport = repairRoleSkirt(id, avatar)
+      } catch (error) {
+        console.warn('角色裙摆/下体权重修复失败，保留原始权重：', error)
+      }
     }
-    worker.roleRepair = { limb: limbReport, skirt: skirtReport }
+    worker.roleRepair = { limb: limbReport, skirt: skirtReport, body: bodyReport }
   } catch (error) {
     disposeTrackedAvatar(avatar)
     throw error
@@ -847,6 +1035,17 @@ byId('close-worker').onclick = () => restoreRoam()
 byId('roam-restore').onclick = () => restoreRoam()
 byId('action-sit').onclick = () => setWorkerAction('sit')
 byId('action-type').onclick = () => setWorkerAction('type')
+byId('walk-stop-btn').onclick = () => {
+  if (current.kind === 'vrm' && vitalityActive && !vitalityDirector.atDesk) {
+    vitalityDirector.returnToDesk('type')
+    activeNavDestId = ''
+    setWorkerStatus('正在返回工位坐下打字…')
+    renderer.shadowMap.needsUpdate = true
+  } else {
+    setWorkerAction('type')
+    setWorkerStatus('已回工位坐下打字。')
+  }
+}
 document.querySelectorAll<HTMLButtonElement>('[data-vit-action]').forEach(btn => {
   btn.onclick = () => {
     const action = btn.dataset.vitAction || ''
@@ -881,6 +1080,14 @@ workerRoleSelect?.addEventListener('change', () => {
 // Show sample immediately for instant first paint, then swap once VRM is parsed
 // unless the user already made a different choice in the meantime.
 const bootTicket = importTicket
+const bootSearch = new URLSearchParams(location.search)
+const bootIsGeminiPath = location.pathname.endsWith('/gemini') || location.pathname.endsWith('/gemini.html') || location.hash === '#gemini'
+const bootRoleParam = bootSearch.get('role') ?? (bootIsGeminiPath ? 'gemini' : null)
+if (bootRoleParam && (bootRoleParam === 'gemini' || officeRoleRegistry.some(r => r.id === bootRoleParam && r.file))) {
+  void switchToOfficeRole(bootRoleParam as GenericRoleId).then(() => {
+    if (current.charId === bootRoleParam) openWorkerPanel()
+  })
+}
 void loadBuiltInClaude().then(w => {
   defaultReady = true
   defaultError = ''
@@ -940,6 +1147,14 @@ function updateFocus() {
 }
 function showDesk(desk = target) {
   if (!desk) return
+  const touchOrPortrait = desk.id === 0 && (
+    (typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || matchMedia('(any-pointer: coarse)').matches))
+    || (innerWidth <= 640 && innerHeight > innerWidth)
+  )
+  if (touchOrPortrait) {
+    focusOnWorker('close')
+    return
+  }
   const info = stations[desk.id]
   byId('desk-code').textContent = String(desk.id + 1).padStart(2, '0') + ' / ' + info.english
   byId('desk-title').textContent = info.name
@@ -971,16 +1186,119 @@ window.addEventListener('keydown', e => {
   }
 })
 window.addEventListener('keyup', e => keys.delete(e.code))
-window.addEventListener('blur', () => keys.clear())
-document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach(button => {
-  const key = button.dataset.key!
-  button.onpointerdown = e => {
-    try { button.setPointerCapture(e.pointerId) } catch { /* synthetic events may not support capture */ }
-    closeDesk()
-    exitFocusForMove()
-    keys.add(key)
+window.addEventListener('blur', () => { keys.clear(); resetJoystick() })
+// Virtual thumbstick on mobile: replaces 4-way directional buttons with analog 360-degree stick
+const touchPadEl = document.getElementById('touch-pad')
+const joyKnobEl = document.getElementById('joy-knob')
+const joyState = { x: 0, y: 0, active: false, pointerId: -1 }
+
+function resetJoystick() {
+  joyState.x = 0
+  joyState.y = 0
+  joyState.active = false
+  joyState.pointerId = -1
+  touchPadEl?.classList.remove('is-dragging')
+  if (joyKnobEl) joyKnobEl.style.transform = 'translate3d(0, 0, 0)'
+}
+
+function updateJoystickFromPointer(clientX: number, clientY: number) {
+  if (!touchPadEl) return
+  const r = touchPadEl.getBoundingClientRect()
+  const cx = r.left + r.width / 2
+  const cy = r.top + r.height / 2
+  const maxTravel = r.width * 0.33
+  let dx = clientX - cx
+  let dy = clientY - cy
+  const dist = Math.hypot(dx, dy)
+  if (dist > maxTravel && dist > 1e-6) {
+    dx = (dx / dist) * maxTravel
+    dy = (dy / dist) * maxTravel
   }
-  button.onlostpointercapture = () => keys.delete(key)
+  if (joyKnobEl) joyKnobEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`
+  const nx = dx / maxTravel
+  const ny = -dy / maxTravel
+  const mag = Math.hypot(nx, ny)
+  const dead = 0.14
+  if (mag < dead) {
+    joyState.x = 0
+    joyState.y = 0
+  } else {
+    const scaled = Math.min(1, (mag - dead) / (1 - dead)) / mag
+    joyState.x = nx * scaled
+    joyState.y = ny * scaled
+  }
+}
+
+touchPadEl?.addEventListener('pointerdown', e => {
+  e.preventDefault()
+  e.stopPropagation()
+  try { touchPadEl.setPointerCapture(e.pointerId) } catch { /* synthetic events */ }
+  joyState.pointerId = e.pointerId
+  joyState.active = true
+  touchPadEl.classList.add('is-dragging')
+  closeDesk()
+  exitFocusForMove()
+  updateJoystickFromPointer(e.clientX, e.clientY)
+})
+touchPadEl?.addEventListener('pointermove', e => {
+  if (joyState.pointerId !== e.pointerId) return
+  e.preventDefault()
+  updateJoystickFromPointer(e.clientX, e.clientY)
+})
+const endJoy = (e: PointerEvent) => {
+  if (joyState.pointerId !== e.pointerId) return
+  resetJoystick()
+}
+touchPadEl?.addEventListener('pointerup', endJoy)
+touchPadEl?.addEventListener('pointercancel', endJoy)
+touchPadEl?.addEventListener('lostpointercapture', endJoy)
+
+// Mobile landscape helper: request fullscreen + orientation lock('landscape') with graceful fallback
+const btnLandscape = document.getElementById('btn-landscape')
+const orientHintEl = document.querySelector('#orient-bar .orient-hint')
+let orientHintTimer: ReturnType<typeof setTimeout> | null = null
+const orientHintDefault = '横屏视野更宽'
+
+function updateLandscapeButtonText() {
+  if (btnLandscape) btnLandscape.textContent = document.fullscreenElement ? '退出全屏' : '横屏全屏'
+}
+
+btnLandscape?.addEventListener('click', async e => {
+  e.stopPropagation()
+  if (document.fullscreenElement) {
+    try { await document.exitFullscreen() } catch { /* ignore */ }
+    try { screen.orientation?.unlock?.() } catch { /* unsupported */ }
+    updateLandscapeButtonText()
+    return
+  }
+  let fullscreenOk = false
+  try {
+    if (document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen()
+      fullscreenOk = !!document.fullscreenElement
+    }
+  } catch { /* browser policy may reject fullscreen */ }
+  let lockOk = false
+  try {
+    if (screen.orientation && typeof screen.orientation.lock === 'function') {
+      await screen.orientation.lock('landscape')
+      lockOk = true
+    }
+  } catch { /* iOS or embedded browser may disallow programmatic orientation lock */ }
+  updateLandscapeButtonText()
+  if (orientHintEl) {
+    orientHintEl.textContent = lockOk ? '已锁定横屏' : (fullscreenOk ? '请横置手机' : '请手动横置手机')
+    if (orientHintTimer) clearTimeout(orientHintTimer)
+    orientHintTimer = setTimeout(() => {
+      if (orientHintEl) orientHintEl.textContent = orientHintDefault
+    }, 3200)
+  }
+})
+document.addEventListener('fullscreenchange', () => {
+  updateLandscapeButtonText()
+  if (!document.fullscreenElement) {
+    try { screen.orientation?.unlock?.() } catch { /* ignore */ }
+  }
 })
 
 const inputDiag = {
@@ -1034,6 +1352,7 @@ canvas.onpointermove = e => {
       applyOrbitCamera()
     }
   } else {
+    if (drag.length > 5 && followCam.currentWeight > 0) followCam.reset()
     camera.rotation.y -= dx * sensitivity
     camera.rotation.x = T.MathUtils.clamp(camera.rotation.x - dy * sensitivity, -1.37, 1.32)
   }
@@ -1113,6 +1432,7 @@ canvas.addEventListener('click', e => {
   const dist = downScreen ? Math.hypot(e.clientX - downScreen.x, e.clientY - downScreen.y) : 0
   inputDiag.lastClickDistance = dist
   if (dist > 6) return
+  if ((navClickMove || e.shiftKey) && floorWalkFromScreen(e.clientX, e.clientY)) return
   clickSceneAt(e.clientX, e.clientY)
 })
 canvas.onpointerup = e => {
@@ -1150,12 +1470,18 @@ function clearAt(x: number, z: number) {
   })
 }
 function walk(dt: number) {
+  if (followCam.currentWeight > 0) followCam.reset()
   const axis = (key: string, alt: string) => Number(keys.has(key) || keys.has(alt))
-  const side = axis('KeyD', 'ArrowRight') - axis('KeyA', 'ArrowLeft')
-  const along = axis('KeyW', 'ArrowUp') - axis('KeyS', 'ArrowDown')
-  if (!along && !side) return
+  const keySide = axis('KeyD', 'ArrowRight') - axis('KeyA', 'ArrowLeft')
+  const keyAlong = axis('KeyW', 'ArrowUp') - axis('KeyS', 'ArrowDown')
+  const rawSide = keySide + joyState.x
+  const rawAlong = keyAlong + joyState.y
+  const mag = Math.hypot(rawSide, rawAlong)
+  if (mag < 1e-4) return
+  const scale = Math.min(1, mag) / mag
+  const side = rawSide * scale, along = rawAlong * scale
   const rotation = camera.rotation.y, pos = camera.position
-  const distance = dt * (axis('ShiftLeft', 'ShiftRight') ? 4.6 : 2.75) / Math.hypot(along, side)
+  const distance = dt * (axis('ShiftLeft', 'ShiftRight') ? 4.6 : 2.75)
   const dx = distance * (Math.cos(rotation) * side - Math.sin(rotation) * along)
   const dz = distance * (-Math.sin(rotation) * side - Math.cos(rotation) * along)
   const steps = Math.ceil(Math.hypot(dx, dz) / .08)
@@ -1285,6 +1611,7 @@ function visibilityCheck() {
     vrmDisposed: lifecycle.vrmDisposed,
     activeCustom: current.charId === 'custom' ? 1 : 0,
     renderCount: lifecycle.renderCount,
+    renderPerf: { shadowCastersBefore: shadowTuneReport.castersBefore, shadowCastersAfter: shadowTuneReport.castersAfter, shadowMapSize: shadowTuneReport.mapSizeAfter, pixelRatio: renderer.getPixelRatio() },
     cameraPos: camera.position.toArray(),
     cameraRot: [camera.rotation.x, camera.rotation.y, camera.rotation.z],
     hipMid: lastStats?.hipMid.toArray() ?? [],
@@ -1374,6 +1701,24 @@ function visibilityCheck() {
     return { x: (v.x * 0.5 + 0.5) * rect.width + rect.left, y: (0.5 - v.y * 0.5) * rect.height + rect.top }
   },
   clearAt: (x: number, z: number) => clearAt(x, z),
+  navigateTo: (destId?: string) => triggerNavDestination(destId),
+  walkToPoint: (x: number, z: number) => walkCharacterTo({ x, z }),
+  setNavOptions: (opts: { follow?: boolean; clickMove?: boolean; showPath?: boolean; showGrid?: boolean }) => {
+    if (typeof opts.follow === 'boolean') { navFollowEnabled = opts.follow; setNavCheckbox('nav-follow', opts.follow); if (!opts.follow) followCam.reset() }
+    if (typeof opts.clickMove === 'boolean') { navClickMove = opts.clickMove; setNavCheckbox('nav-click-move', opts.clickMove); canvas.style.cursor = opts.clickMove ? 'crosshair' : '' }
+    if (typeof opts.showPath === 'boolean') { navShowPath = opts.showPath; setNavCheckbox('nav-show-path', opts.showPath); navOverlay.setShowPath(opts.showPath) }
+    if (typeof opts.showGrid === 'boolean') { navShowGrid = opts.showGrid; setNavCheckbox('nav-grid-debug', opts.showGrid); navOverlay.setShowGrid(opts.showGrid) }
+  },
+  getInputState: () => ({ keys: [...keys], joyX: +joyState.x.toFixed(4), joyY: +joyState.y.toFixed(4), joyActive: joyState.active, camPos: camera.position.toArray().map(v => +v.toFixed(4)) }),
+  getNavState: () => ({
+    follow: navFollowEnabled,
+    clickMove: navClickMove,
+    showPath: navShowPath,
+    showGrid: navShowGrid,
+    followWeight: +followCam.currentWeight.toFixed(4),
+    activeNavDestId,
+    destinations: vitalityDestinations.map(d => ({ id: d.id, label: d.label, position: d.position })),
+  }),
   probe: (clientX: number, clientY: number) => pickAt(clientX, clientY),
   isCanvasAt: (clientX: number, clientY: number) => {
     const el = document.elementFromPoint(clientX, clientY)
@@ -1398,11 +1743,26 @@ function visibilityCheck() {
   obstacles: () => obstacles.map(o => ({ ...o })),
 }
 
+let adaptiveDpr: AdaptivePixelRatio | null = null
+function adaptiveIntervalOk(ms: number): boolean { return ms > 0 && ms < 250 }
+adaptiveDpr = new AdaptivePixelRatio({
+  software,
+  maxRatio: Math.min(devicePixelRatio || 1, 1.6),
+  minRatio: 1.05,
+  onApply: (r) => {
+    renderer.setPixelRatio(r)
+    renderer.setSize(innerWidth, innerHeight, false)
+  },
+})
+
 let last = performance.now()
 let shadowTick = 0
 function frame(now: number) {
-  const dt = T.MathUtils.clamp((now - last) / 1000, 0, .16)
-  if (keys.size) walk(dt)
+  const rawIntervalMs = now - last
+  const dt = T.MathUtils.clamp(rawIntervalMs / 1000, 0, .16)
+  if (adaptiveIntervalOk(rawIntervalMs)) adaptiveDpr?.sample(rawIntervalMs, Math.min(0.2, dt))
+
+  if (keys.size || joyState.active) walk(dt)
   last = now
   updateWorkerPose(dt)
   updateFocus()
@@ -1412,8 +1772,32 @@ function frame(now: number) {
     const { x, z } = camera.position
     byId('location').textContent = x > 4.17 && z < -1.73 ? '会议室' : x > 4.5 && z > -.2 ? '休息区' : x < -7 ? '窗边走廊' : '开放办公区'
   }
+  const vSnap = vitalityDirector.getSnapshot()
+  const followDrive = navFollowEnabled && vitalityActive && current.kind === 'vrm' && !vSnap.atDesk && keys.size === 0
+  const followEngaged = followCam.apply(camera, followDrive, dt, vSnap.pos, lastStats ? lastStats.hipMid.y : 1.0, vSnap.yaw)
+  if (followEngaged) {
+    if (focused) { focused = false; syncFocusState() }
+    prompt.hidden = true
+    byId('location').textContent = (vSnap.destinationLabel || '走动中') + ' · 跟随视角'
+  }
+  const routeActive = vitalityActive && !vSnap.atDesk
+  navOverlay.update({
+    active: routeActive,
+    points: routeActive ? (vSnap.remainingPath ?? []) : [],
+    goal: routeActive ? (vSnap.goalPos ?? null) : null,
+    timeSec: workerTime,
+  })
+  if (vitalityActive && !vSnap.atDesk) {
+    const statusEl = document.getElementById('worker-status')
+    const liveTxt = `${vSnap.statusText} · 速度 ${(vSnap.speed ?? 0).toFixed(2)} m/s`
+    if (statusEl && statusEl.textContent !== liveTxt) statusEl.textContent = liveTxt
+  }
+  syncNavButtons()
+
   shadowTick++
-  if (!software || shadowTick % 3 === 0) renderer.shadowMap.needsUpdate = true
+  if (!renderer.shadowMap.needsUpdate) {
+    if (software ? shadowTick % 4 === 0 : shadowTick % 2 === 0) renderer.shadowMap.needsUpdate = true
+  }
   renderer.render(scene, camera)
   lifecycle.renderCount++
   requestAnimationFrame(frame)
