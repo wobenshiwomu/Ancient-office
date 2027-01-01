@@ -1253,53 +1253,40 @@ touchPadEl?.addEventListener('pointerup', endJoy)
 touchPadEl?.addEventListener('pointercancel', endJoy)
 touchPadEl?.addEventListener('lostpointercapture', endJoy)
 
-// Mobile landscape helper: request fullscreen + orientation lock('landscape') with graceful fallback
+// Mobile portrait helper: toggle fullscreen + orientation lock('portrait') with graceful fallback
 const btnLandscape = document.getElementById('btn-landscape')
-const orientHintEl = document.querySelector('#orient-bar .orient-hint')
-let orientHintTimer: ReturnType<typeof setTimeout> | null = null
-const orientHintDefault = '横屏视野更宽'
 
-function updateLandscapeButtonText() {
-  if (btnLandscape) btnLandscape.textContent = document.fullscreenElement ? '退出全屏' : '横屏全屏'
+function updateOrientationButtonText() {
+  if (btnLandscape) btnLandscape.textContent = document.fullscreenElement ? '退出全屏' : '切换竖屏'
 }
 
 btnLandscape?.addEventListener('click', async e => {
   e.stopPropagation()
   if (document.fullscreenElement) {
-    try { await document.exitFullscreen() } catch { /* ignore */ }
-    try { screen.orientation?.unlock?.() } catch { /* unsupported */ }
-    updateLandscapeButtonText()
+    try { await document.exitFullscreen() } catch { /* browser policy may reject exitFullscreen */ }
+    try { screen.orientation?.unlock?.() } catch { /* unsupported orientation unlock */ }
+    updateOrientationButtonText()
     return
   }
-  let fullscreenOk = false
   try {
     if (document.documentElement.requestFullscreen) {
       await document.documentElement.requestFullscreen()
-      fullscreenOk = !!document.fullscreenElement
     }
   } catch { /* browser policy may reject fullscreen */ }
-  let lockOk = false
   try {
     if (screen.orientation && typeof screen.orientation.lock === 'function') {
-      await screen.orientation.lock('landscape')
-      lockOk = true
+      await screen.orientation.lock('portrait')
     }
   } catch { /* iOS or embedded browser may disallow programmatic orientation lock */ }
-  updateLandscapeButtonText()
-  if (orientHintEl) {
-    orientHintEl.textContent = lockOk ? '已锁定横屏' : (fullscreenOk ? '请横置手机' : '请手动横置手机')
-    if (orientHintTimer) clearTimeout(orientHintTimer)
-    orientHintTimer = setTimeout(() => {
-      if (orientHintEl) orientHintEl.textContent = orientHintDefault
-    }, 3200)
-  }
+  updateOrientationButtonText()
 })
 document.addEventListener('fullscreenchange', () => {
-  updateLandscapeButtonText()
+  updateOrientationButtonText()
   if (!document.fullscreenElement) {
     try { screen.orientation?.unlock?.() } catch { /* ignore */ }
   }
 })
+updateOrientationButtonText()
 
 const inputDiag = {
   pointerDown: 0, pointerUp: 0, mouseDown: 0, mouseUp: 0, click: 0,
