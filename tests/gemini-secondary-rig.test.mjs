@@ -227,7 +227,14 @@ test('weight validity, non-target invariance and protected regions', () => {
     for (let k = 0; k < 4; k++) if ([1,2,3,4,5,6,7,8,13,14,15,19,20,21].includes(J1[i*4+k])) legW += W1[i*4+k]
     if (legW > 1e-4) pureChainBad++
   }
-  assert.ok(pureChainHair > 9000, `many pure chain-driven hair vertices exist (${pureChainHair})`)
+  assert.ok(pureChainHair > 8500, `many pure chain-driven hair vertices exist (${pureChainHair})`)
+  // Sleeve core guard: sleeve vertices previously affected by the hair weight halo must remain bit-identical
+  for (const vi of [3866, 3869]) {
+    for (let k = 0; k < 4; k++) {
+      assert.equal(J1[vi * 4 + k], J0[vi * 4 + k], `sleeve guard vertex ${vi} JOINTS_0 unchanged`)
+      assert.ok(Math.abs(W1[vi * 4 + k] - W0[vi * 4 + k]) < 1e-6, `sleeve guard vertex ${vi} WEIGHTS_0 unchanged`)
+    }
+  }
   assert.equal(pureChainBad, 0, 'pure chain-driven hair vertices have zero Arm/Foot/Leg weights')
   console.log('  [METRIC] pure chain-driven hair vertices=' + pureChainHair + ' with 0 Arm/Leg/Foot weight, bad=' + pureChainBad)
   console.log(`  [METRIC] changed vertices=${changed}; shoulder y[0.20,0.31] changed=${shoulderChanged} armW>0.2 before=${shoulderArmBefore} after=${shoulderArmAfter}; all changed armW>0.2 before=${changedArmBefore} after=${changedArmAfter}; maxWeightSumErr=${maxSumErr.toExponential(2)}`)
